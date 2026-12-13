@@ -40,7 +40,7 @@ class AvalonCollector:
     def __init__(self, database_url):
         self.database_url = database_url
         self.devices = []  # Will be populated from database
-        self.telegram_notifier = TelegramNotifier()
+        self.telegram_notifier = TelegramNotifier(bot_token='', chat_id='')
         self.discord_notifier = DiscordNotifier()
         self.push_notifier = PushNotifier()
         self.notification_rules = NotificationRules()
@@ -50,11 +50,11 @@ class AvalonCollector:
     def update_telegram_settings(self, enabled, bot_token, chat_id):
         """Update telegram notification settings."""
         logger.info(f"Updating telegram settings: enabled={enabled}")
-        if enabled and bot_token and chat_id:
-            self.telegram_notifier = TelegramNotifier(bot_token=bot_token, chat_id=chat_id)
+        if enabled:
+            self.telegram_notifier = TelegramNotifier(bot_token=bot_token or None, chat_id=chat_id or None)
             logger.info("Telegram notifier enabled with settings from database")
         else:
-            self.telegram_notifier = TelegramNotifier()  # Disabled
+            self.telegram_notifier = TelegramNotifier(bot_token='', chat_id='')
             logger.info("Telegram notifier disabled")
 
     def update_discord_settings(self, enabled, webhook_url):
