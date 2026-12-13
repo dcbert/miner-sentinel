@@ -1035,7 +1035,7 @@ def advisor_view(request):
         offline = bool(device.error_message) or age is None or (age is not None and age > 600)
         # Controls refuse offline devices, so only point the user at power and network
         if offline:
-            reason = device.error_message or 'No recent successful poll'
+            reason = (device.error_message or 'No recent successful poll').rstrip('. ')
             suggestions.append({
                 'priority': 10 if age is None or age > 3600 else 20,
                 'kind': 'device_offline',
