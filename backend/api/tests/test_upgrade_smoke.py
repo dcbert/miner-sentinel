@@ -68,3 +68,16 @@ def test_upgrade_path_covered_by_pytest():
     """Upgrade smoke is covered by this module (shell script optional)."""
     # Historical scripts/upgrade_smoke.sh was removed; keep Release C invariants here.
     assert Path(__file__).name == 'test_upgrade_smoke.py'
+
+
+
+@pytest.mark.django_db
+def test_fresh_install_polls_every_two_minutes(monkeypatch):
+    import importlib
+
+    from api.models import CollectorSettings
+
+    migration = importlib.import_module('api.migrations.0006_add_collector_settings')
+    monkeypatch.delenv('POLLING_INTERVAL_MINUTES', raising=False)
+    migration.populate_initial_settings(apps, None)
+    assert CollectorSettings.objects.get(pk=1).polling_interval_minutes == 2
