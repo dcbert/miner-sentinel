@@ -748,13 +748,16 @@ def discover_devices():
     LAN scan for AxeOS HTTP + cgminer :4028.
 
     Body (optional): { cidr?, seed_ips? }
-    Scans cidr plus the /24 of every seed IP; seed IPs default to the registered devices.
+    Scans cidr alone if given, else the /24 of every seed IP; seed IPs default to the registered devices.
     """
     body = request.get_json(silent=True) or {}
-    cidr = (body.get('cidr') or '').strip() or None
+    raw_cidr = body.get('cidr')
+    if raw_cidr is not None and not isinstance(raw_cidr, str):
+        return jsonify({'ok': False, 'error': 'cidr must be a string such as 192.168.0.0/24'}), 400
+    cidr = (raw_cidr or '').strip() or None
     seed_ips = body.get('seed_ips') if isinstance(body.get('seed_ips'), list) else None
 
-    if not seed_ips:
+    if not seed_ips and not cidr:
         try:
             conn = psycopg2.connect(DATABASE_URL)
             cursor = conn.cursor()
@@ -764,7 +767,7 @@ def discover_devices():
             conn.close()
         except Exception as e:
             logger.warning('Could not load seed IPs for discovery: %s', e)
-            seed_ips = None
+            return jsonify({'ok': False, 'error': 'Could not load the registered miners; try again or enter a subnet'}), 503
 
     try:
         found = discover_lan(cidr=cidr, seed_ips=seed_ips)

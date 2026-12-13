@@ -660,7 +660,7 @@ export default function SettingsPage() {
                   onChange={(e) => setDiscoverSubnet(e.target.value)}
                   placeholder="Subnet, e.g. 192.168.0.0/24"
                   aria-label="Subnet to scan"
-                  title="Optional. Discover LAN always scans the /24 of every registered miner; add a subnet to scan another one."
+                  title="Optional. Empty: scan the /24 of every registered miner. Filled: scan only this subnet."
                   className="w-full sm:w-56"
                 />
                 <Button variant="outline" onClick={handleDiscover} disabled={discovering} className="w-full sm:w-auto">

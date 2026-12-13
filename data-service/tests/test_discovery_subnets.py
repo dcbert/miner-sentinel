@@ -39,3 +39,24 @@ def test_nothing_to_scan_is_an_error():
 def test_subnet_larger_than_24_is_rejected():
     with pytest.raises(ValueError, match='too large'):
         scanned_hosts(cidr='10.0.0.0/16')
+
+
+def test_public_seed_is_never_scanned():
+    with pytest.raises(ValueError, match='Nothing to scan'):
+        scanned_hosts(seed_ips=['8.8.8.8'])
+
+
+def test_public_subnet_is_rejected():
+    with pytest.raises(ValueError, match='not a private'):
+        scanned_hosts(cidr='8.8.8.0/24')
+
+
+def test_more_than_max_networks_is_rejected():
+    seeds = [f'10.0.{n}.5' for n in range(discovery.MAX_NETWORKS + 1)]
+    with pytest.raises(ValueError, match='at most'):
+        scanned_hosts(seed_ips=seeds)
+
+
+def test_typed_subnet_is_scanned_alone():
+    hosts = scanned_hosts(cidr='192.168.50.0/24', seed_ips=['10.0.0.5', '10.0.1.5'])
+    assert all(h.startswith('192.168.50.') for h in hosts)
