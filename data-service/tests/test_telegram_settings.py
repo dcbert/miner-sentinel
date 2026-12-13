@@ -32,3 +32,11 @@ def test_enabled_telegram_uses_settings(telegram_env, collector_cls):
     collector.update_telegram_settings(True, 'db-token', 'db-chat')
     assert collector.telegram_notifier.enabled
     assert collector.telegram_notifier.bot_token == 'db-token'
+
+
+@pytest.mark.parametrize('collector_cls', COLLECTORS)
+def test_enabled_without_stored_token_uses_env(telegram_env, collector_cls):
+    collector = collector_cls('postgresql://unused')
+    collector.update_telegram_settings(True, '', '')
+    assert collector.telegram_notifier.enabled
+    assert collector.telegram_notifier.bot_token == 'env-token'

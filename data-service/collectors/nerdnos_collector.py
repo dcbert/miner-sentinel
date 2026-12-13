@@ -63,8 +63,8 @@ class NerdNOSCollector:
         self.writer = DeviceDataWriter(database_url)
 
     def update_telegram_settings(self, enabled, bot_token, chat_id):
-        if enabled and bot_token and chat_id:
-            self.telegram_notifier = TelegramNotifier(bot_token=bot_token, chat_id=chat_id)
+        if enabled:
+            self.telegram_notifier = TelegramNotifier(bot_token=bot_token or None, chat_id=chat_id or None)
         else:
             self.telegram_notifier = TelegramNotifier(bot_token='', chat_id='')
 

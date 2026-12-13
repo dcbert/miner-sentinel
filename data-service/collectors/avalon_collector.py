@@ -50,8 +50,8 @@ class AvalonCollector:
     def update_telegram_settings(self, enabled, bot_token, chat_id):
         """Update telegram notification settings."""
         logger.info(f"Updating telegram settings: enabled={enabled}")
-        if enabled and bot_token and chat_id:
-            self.telegram_notifier = TelegramNotifier(bot_token=bot_token, chat_id=chat_id)
+        if enabled:
+            self.telegram_notifier = TelegramNotifier(bot_token=bot_token or None, chat_id=chat_id or None)
             logger.info("Telegram notifier enabled with settings from database")
         else:
             self.telegram_notifier = TelegramNotifier(bot_token='', chat_id='')
