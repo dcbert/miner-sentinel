@@ -5,7 +5,7 @@ from io import StringIO
 from unittest.mock import MagicMock, patch
 
 import pytest
-from api.models import AlertEvent, Device
+from api.models import AlertEvent, Device, DeviceHardwareStats
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.utils import timezone
@@ -145,6 +145,17 @@ class TestAdvisorAndExport:
         assert resp.status_code == 200
         kinds = [s['kind'] for s in resp.data['suggestions']]
         assert 'device_offline' in kinds
+
+    def test_advisor_offers_no_control_for_offline_device(self, auth_client, offline_bitaxe):
+        DeviceHardwareStats.objects.create(
+            device=offline_bitaxe,
+            recorded_at=timezone.now() - timedelta(hours=2),
+            temperature_c=90,
+        )
+        resp = auth_client.get('/api/advisor/')
+        mine = [s for s in resp.data['suggestions'] if (s.get('device') or {}).get('device_id') == 'bitaxe-offline']
+        assert [s['kind'] for s in mine] == ['device_offline']
+        assert mine[0]['actions'] == []
 
     def test_export_csv(self, auth_client, online_bitaxe):
         resp = auth_client.get('/api/export/inventory.csv')

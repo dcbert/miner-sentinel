@@ -1033,24 +1033,20 @@ def advisor_view(request):
             age = (now - device.last_seen_at).total_seconds()
 
         offline = bool(device.error_message) or age is None or (age is not None and age > 600)
-        if offline and caps.get('reboot'):
+        # Controls refuse offline devices, so only point the user at power and network
+        if offline:
+            reason = device.error_message or 'No recent successful poll'
             suggestions.append({
                 'priority': 10 if age is None or age > 3600 else 20,
                 'kind': 'device_offline',
                 'title': f'{device.name} appears offline',
-                'detail': device.error_message or 'No recent successful poll',
+                'detail': f'{reason}. Check its power and network connection.',
                 'device': {'make': device.make, 'device_id': device.device_id, 'name': device.name},
-                'actions': [
-                    {
-                        'label': 'Reboot',
-                        'control': {'action': 'reboot', 'params': {}},
-                        'confirm': True,
-                    },
-                ],
+                'actions': [],
             })
 
         latest_hw = DeviceHardwareStats.objects.filter(device=device).first()
-        if latest_hw and latest_hw.temperature_c and latest_hw.temperature_c >= 85 and caps.get('fan'):
+        if not offline and latest_hw and latest_hw.temperature_c and latest_hw.temperature_c >= 85 and caps.get('fan'):
             suggestions.append({
                 'priority': 15,
                 'kind': 'high_temp',
