@@ -259,6 +259,35 @@ class TestCollectorSettings:
         )
         assert resp.status_code == 400
 
+    def test_empty_secret_keeps_stored_value(self, auth_client):
+        CollectorSettings.objects.update_or_create(pk=1, defaults={'discord_webhook_url': 'https://hook.example/1'})
+        resp = auth_client.post('/api/settings/collector/', {'discord_webhook_url': ''}, format='json')
+        assert resp.status_code == 200
+        assert CollectorSettings.get_settings().discord_webhook_url == 'https://hook.example/1'
+
+    def test_clear_secrets_removes_stored_values(self, auth_client):
+        CollectorSettings.objects.update_or_create(pk=1, defaults={
+            'discord_webhook_url': 'https://hook.example/1',
+            'ntfy_token': 'tk',
+            'gotify_token': 'gt',
+        })
+        resp = auth_client.post(
+            '/api/settings/collector/',
+            {'clear_secrets': ['discord_webhook_url', 'ntfy_token']},
+            format='json',
+        )
+        assert resp.status_code == 200
+        assert resp.data['settings']['discord_webhook_url_configured'] is False
+        assert resp.data['settings']['ntfy_token_configured'] is False
+        stored = CollectorSettings.get_settings()
+        assert (stored.discord_webhook_url, stored.ntfy_token, stored.gotify_token) == ('', '', 'gt')
+
+    def test_clear_secrets_rejects_other_fields(self, auth_client):
+        resp = auth_client.post(
+            '/api/settings/collector/', {'clear_secrets': ['ckpool_address']}, format='json',
+        )
+        assert resp.status_code == 400
+
 
 # ---------------------------------------------------------------------------
 # Model unit tests

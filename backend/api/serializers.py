@@ -69,6 +69,15 @@ class DeviceWriteSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
+SECRET_SETTING_FIELDS = (
+    'telegram_bot_token',
+    'discord_webhook_url',
+    'ntfy_token',
+    'gotify_token',
+    'webhook_url',
+)
+
+
 class CollectorSettingsSerializer(serializers.ModelSerializer):
     """Serializer for data collector settings."""
     telegram_bot_token_configured = serializers.SerializerMethodField()
@@ -77,10 +86,16 @@ class CollectorSettingsSerializer(serializers.ModelSerializer):
     gotify_token_configured = serializers.SerializerMethodField()
     webhook_url_configured = serializers.SerializerMethodField()
     notification_rules = serializers.JSONField(required=False)
+    clear_secrets = serializers.ListField(
+        child=serializers.ChoiceField(choices=SECRET_SETTING_FIELDS),
+        write_only=True,
+        required=False,
+    )
 
     class Meta:
         model = CollectorSettings
         fields = [
+            'clear_secrets',
             'polling_interval_minutes',
             'device_check_interval_minutes',
             'pool_type',
@@ -223,16 +238,14 @@ class CollectorSettingsSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(f'{field_name} must be HH:MM')
 
     def update(self, instance, validated_data):
-        for secret in (
-            'telegram_bot_token',
-            'discord_webhook_url',
-            'ntfy_token',
-            'gotify_token',
-            'webhook_url',
-        ):
+        # An empty secret means "keep the stored value"; clearing must be explicit
+        to_clear = set(validated_data.pop('clear_secrets', []))
+        for secret in SECRET_SETTING_FIELDS:
             val = validated_data.get(secret, None)
             if val == '' or val is None:
                 validated_data.pop(secret, None)
+            if secret in to_clear and secret not in validated_data:
+                validated_data[secret] = ''
 
         return super().update(instance, validated_data)
 

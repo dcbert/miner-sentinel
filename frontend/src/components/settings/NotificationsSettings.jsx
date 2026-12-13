@@ -25,6 +25,7 @@ import {
   Send,
   Server,
   Thermometer,
+  Trash2,
   TrendingDown,
   Wifi,
   WifiOff,
@@ -153,6 +154,15 @@ export default function NotificationsSettings({
           ...patch,
         },
       },
+    })
+  }
+
+  const removeSecret = (field) => {
+    setSettings({
+      ...settings,
+      [field]: '',
+      [`${field}_configured`]: false,
+      clear_secrets: [...new Set([...(settings.clear_secrets || []), field])],
     })
   }
 
@@ -331,6 +341,16 @@ export default function NotificationsSettings({
                   >
                     <Edit className="h-4 w-4" />
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => removeSecret('telegram_bot_token')}
+                    title="Remove Telegram bot token"
+                    aria-label="Remove Telegram bot token"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </div>
               ) : (
                 <div className="flex gap-2">
@@ -438,6 +458,16 @@ export default function NotificationsSettings({
                   >
                     <Edit className="h-4 w-4" />
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => removeSecret('discord_webhook_url')}
+                    title="Remove Discord webhook"
+                    aria-label="Remove Discord webhook"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </div>
               ) : (
                 <div className="flex gap-2">
@@ -534,6 +564,16 @@ export default function NotificationsSettings({
                   <Button type="button" variant="outline" size="icon" onClick={() => setShowNtfyToken(true)}>
                     <Edit className="h-4 w-4" />
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => removeSecret('ntfy_token')}
+                    title="Remove ntfy token"
+                    aria-label="Remove ntfy token"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </div>
               ) : (
                 <Input
@@ -601,6 +641,16 @@ export default function NotificationsSettings({
                   <Button type="button" variant="outline" size="icon" onClick={() => setShowGotifyToken(true)}>
                     <Edit className="h-4 w-4" />
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => removeSecret('gotify_token')}
+                    title="Remove Gotify token"
+                    aria-label="Remove Gotify token"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </div>
               ) : (
                 <Input
@@ -658,6 +708,16 @@ export default function NotificationsSettings({
                   </div>
                   <Button type="button" variant="outline" size="icon" onClick={() => setShowWebhookUrl(true)}>
                     <Edit className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => removeSecret('webhook_url')}
+                    title="Remove webhook URL"
+                    aria-label="Remove webhook URL"
+                  >
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
               ) : (
