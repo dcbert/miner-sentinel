@@ -17,7 +17,7 @@ def populate_initial_settings(apps, schema_editor):
     # Read from environment variables with defaults
     settings = CollectorSettings(
         id=1,
-        polling_interval_minutes=int(os.environ.get('POLLING_INTERVAL_MINUTES', 15)),
+        polling_interval_minutes=int(os.environ.get('POLLING_INTERVAL_MINUTES', 2)),
         device_check_interval_minutes=int(os.environ.get('DEVICE_CHECK_INTERVAL_MINUTES', 5)),
         ckpool_address=os.environ.get('CKPOOL_ADDRESS', ''),
         ckpool_url=os.environ.get('CKPOOL_URL', 'https://eusolo.ckpool.org'),

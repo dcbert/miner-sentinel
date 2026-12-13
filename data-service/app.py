@@ -524,13 +524,13 @@ def check_and_apply_settings_changes():
     """Check if settings have changed and reschedule if needed."""
     global collector_settings
 
-    old_polling = collector_settings.get('polling_interval_minutes', 15)
+    old_polling = collector_settings.get('polling_interval_minutes', 2)
     old_device_check = collector_settings.get('device_check_interval_minutes', 5)
 
     # Reload settings
     load_settings_from_database()
 
-    new_polling = collector_settings.get('polling_interval_minutes', 15)
+    new_polling = collector_settings.get('polling_interval_minutes', 2)
     new_device_check = collector_settings.get('device_check_interval_minutes', 5)
 
     # If intervals changed, reschedule jobs
@@ -807,7 +807,7 @@ if __name__ == '__main__':
     # Load settings from database
     logger.info("Loading settings from database...")
     load_settings_from_database()
-    polling_interval = collector_settings.get('polling_interval_minutes', 15)
+    polling_interval = collector_settings.get('polling_interval_minutes', 2)
     device_check_interval = collector_settings.get('device_check_interval_minutes', 5)
     logger.info(f"Polling interval: {polling_interval} minutes")
     logger.info(f"Device check interval: {device_check_interval} minutes")

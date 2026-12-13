@@ -387,7 +387,7 @@ def collector_settings_view(request):
             logger.error(f"Error getting collector settings: {e}")
             return Response({
                 'error': str(e),
-                'polling_interval_minutes': 15,
+                'polling_interval_minutes': 2,
                 'device_check_interval_minutes': 5,
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
