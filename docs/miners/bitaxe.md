@@ -1,0 +1,44 @@
+# Bitaxe and NerdQAxe
+
+Make: **Bitaxe**. Covers miners running AxeOS: Bitaxe, NerdQAxe (add it as Bitaxe) and similar forks.
+
+## Connection
+
+- HTTP on port 80. MinerSentinel reads `GET http://<ip>/api/system/info`.
+- Discover LAN finds it (it answers on `/api/system/info`).
+
+## Collected
+
+| Value | AxeOS field | Stored as |
+|---|---|---|
+| Hashrate | `hashRate` | GH/s |
+| Expected hashrate | `expectedHashrate` | GH/s (enables the "below expected" alert) |
+| Best difficulty, session best | `bestDiff`, `bestSessionDiff` | number |
+| Shares | `sharesAccepted`, `sharesRejected` | count |
+| Uptime | `uptimeSeconds` | seconds |
+| Pool, fallback pool | `stratumURL`, `stratumUser`, `fallbackStratumURL` | text |
+| Temperature | `temp` | °C |
+| Power | `power` | W |
+| Fan | `fanrpm`, `fanspeed` | RPM, % |
+| Voltage | `voltage` | V (AxeOS reports mV) |
+| Frequency | `frequency` | MHz |
+| System | `hostname`, `macAddr`, `version`, `ssid`, `wifiRSSI` | text |
+
+Blocks found is always 0 for this make.
+
+## Controls
+
+| Control | What it does |
+|---|---|
+| Reboot | `POST /api/system/restart` |
+| Fan | auto, or a fixed 0–100 % |
+| Frequency | sets MHz. The app offers presets from 400 to 600 MHz; it does not enforce limits, so stay within what your board supports |
+| Voltage | sets core voltage in mV. Presets from 1000 to 1250 mV; no limits enforced |
+| Pause / resume | standby without a reboot. Older firmware without it answers "not supported" |
+| Pool | sets stratum URL, user and password, then reboots |
+
+See [Device controls](../guide/controls).
+
+## Known limits
+
+- The device's port setting is used by controls but not by data collection, which always uses port 80.

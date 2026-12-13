@@ -123,3 +123,6 @@ ENV/
 # Local tooling / caches (not part of the app)
 .tools/
 .docker-data/
+# Docs site (VitePress)
+docs/.vitepress/cache/
+docs/.vitepress/dist/
