@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 import psycopg2
 import requests
+from collectors.http_host import http_host
 from collectors.normalized import (
     DeviceDataWriter,
     HardwareMetrics,
@@ -490,6 +491,6 @@ class BitAxeCollector:
 
         for device in self.devices:
             device_id = device['device_id']
-            device_ip = device['ip_address']
+            device_ip = http_host(device['ip_address'], device.get('port'))
             logger.info(f"Collecting data for Bitaxe device: {device_id} at {device_ip}")
             self.collect_device_data(device_id, device_ip)
