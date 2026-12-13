@@ -1,0 +1,56 @@
+{
+  "device_id": "dev",
+  "error_message": null,
+  "hardware": {
+    "efficiency_j_per_th": 19.219087938037987,
+    "fan_speed_percent": null,
+    "fan_speed_rpm": 1480,
+    "frequency_mhz": 460.4,
+    "power_watts": 133.0,
+    "temperature_board_c": null,
+    "temperature_c": 67.0,
+    "temperature_chip_c": null,
+    "voltage": 2.96
+  },
+  "make": "avalon",
+  "mining": {
+    "best_difficulty": 1932722055.0,
+    "best_session_difficulty": null,
+    "blocks_found": 0,
+    "hardware_errors": null,
+    "hashrate_avg_ghs": null,
+    "hashrate_ghs": 6920.203519999999,
+    "pool_url": "stratum+tcp://parasite.wtf:42069",
+    "pool_user": "bc1qexampleparasiteaddress0000000000000000.avalon3s",
+    "shares_accepted": 129524,
+    "shares_rejected": 96,
+    "uptime_seconds": 519804
+  },
+  "online": true,
+  "system": {
+    "details": {
+      "active_pool": "stratum+tcp://parasite.wtf:42069",
+      "auto_tune_enabled": false,
+      "device_ip": "10.0.0.1",
+      "hardware_version": "N_MM1v1_X1",
+      "memory_usage_percent": 52.1697998046875,
+      "storage_usage_percent": 0.0,
+      "system_uptime_seconds": 519804,
+      "target_frequency": 460.4,
+      "target_voltage": 2.96
+    },
+    "expected_hashrate_ghs": null,
+    "fallback_pool_url": null,
+    "fallback_pool_user": null,
+    "firmware_version": "4.11.1",
+    "hostname": "dev",
+    "mac_address": "000000000000",
+    "model_reported": "Nano3s",
+    "primary_pool_url": "stratum+tcp://parasite.wtf:42069",
+    "primary_pool_user": "bc1qexampleparasiteaddress0000000000000000.avalon3s",
+    "serial_number": "0000000000000000",
+    "using_fallback_pool": null,
+    "wifi_rssi": null,
+    "wifi_ssid": null
+  }
+}
