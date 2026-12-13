@@ -17,12 +17,16 @@ services:
       retries: 5
 
   backend:
-    image: your-registry.example.com/minersentinel-backend:latest
+    image: dcbert/minersentinel-backend:${MINERSENTINEL_VERSION:-latest}
     container_name: minersentinel-backend
     depends_on:
       postgres:
         condition: service_healthy
     env_file: ".env"
+    environment:
+      DJANGO_SUPERUSER_USERNAME: ${DEFAULT_USERNAME:-satoshi}
+      DJANGO_SUPERUSER_PASSWORD: ${DEFAULT_PASSWORD:?set DEFAULT_PASSWORD in .env}
+      DJANGO_SUPERUSER_EMAIL: "${DEFAULT_EMAIL:-satoshi@example.com}"
     ports:
       - "8000:8000"
     networks:
@@ -32,17 +36,18 @@ services:
       sh -c "
         python manage.py migrate &&
         python manage.py collectstatic --noinput &&
+        (python manage.py createsuperuser --no-input || echo 'Login user already exists') &&
         gunicorn minersentinel.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120
       "
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/bitaxe/devices/"]
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8000), 5)"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
 
   frontend:
-    image: your-registry.example.com/minersentinel-frontend:latest
+    image: dcbert/minersentinel-frontend:${MINERSENTINEL_VERSION:-latest}
     container_name: minersentinel-frontend
     env_file: ".env"
     ports:
@@ -53,16 +58,18 @@ services:
     depends_on:
       - backend
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:80/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
       interval: 30s
       timeout: 10s
       retries: 3
 
   data-service:
-    image: your-registry.example.com/minersentinel-data-service:latest
+    image: dcbert/minersentinel-data-service:${MINERSENTINEL_VERSION:-latest}
     container_name: minersentinel-data-service
     depends_on:
       postgres:
+        condition: service_healthy
+      backend:
         condition: service_healthy
     env_file: ".env"
     networks:
