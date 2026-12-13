@@ -23,6 +23,7 @@ export default defineConfig({
       'recharts',
     ],
     esbuildOptions: {
+      target: 'es2022',
       define: {
         'process.env.NODE_ENV': '"development"',
       },
@@ -39,7 +40,8 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: process.env.VITE_API_BASE_URL || 'http://localhost:8000',
-        changeOrigin: true,
+        // Keep the browser's Host so Django's CSRF origin check passes from any address
+        changeOrigin: false,
       },
     },
   },
