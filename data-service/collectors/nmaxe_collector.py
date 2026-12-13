@@ -17,6 +17,7 @@ from typing import Any, Dict, Optional
 
 import psycopg2
 import requests
+from collectors.http_host import http_host
 from collectors.normalized import (
     DeviceDataWriter,
     HardwareMetrics,
@@ -449,5 +450,6 @@ class NMAxeCollector:
             logger.warning("No NMAxe devices configured for collection")
             return
         for device in self.devices:
-            logger.info(f"Collecting data for NMAxe device: {device['device_id']} at {device['ip_address']}")
-            self.collect_device_data(device['device_id'], device['ip_address'])
+            device_ip = http_host(device['ip_address'], device.get('port'))
+            logger.info(f"Collecting data for NMAxe device: {device['device_id']} at {device_ip}")
+            self.collect_device_data(device['device_id'], device_ip)

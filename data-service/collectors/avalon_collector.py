@@ -224,16 +224,16 @@ class AvalonCollector:
             logger.error(f"Error parsing cgminer response: {e}")
             return {}
 
-    def restart_device(self, device_ip, device_id, device_name):
+    def restart_device(self, device_ip, device_id, device_name, port=4028):
         """Restart an Avalon device via socket API."""
         try:
             # cgminer ascset requires command + parameter fields (not pipe-in-command)
-            logger.info(f"Attempting to restart device {device_id} at {device_ip}:4028")
+            logger.info(f"Attempting to restart device {device_id} at {device_ip}:{port}")
             sock = None
             try:
                 sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 sock.settimeout(10)
-                sock.connect((device_ip, 4028))
+                sock.connect((device_ip, int(port or 4028)))
                 sock.send(json.dumps({'command': 'ascset', 'parameter': '0,reboot,0'}).encode('utf-8'))
                 response = b''
                 while True:
@@ -276,7 +276,7 @@ class AvalonCollector:
             logger.error(f"Failed to restart device {device_id} ({device_ip}): {e}")
             return False
 
-    def check_hashrate_stagnation(self, device_db_id, device_id, device_name, current_hashrate, device_ip):
+    def check_hashrate_stagnation(self, device_db_id, device_id, device_name, current_hashrate, device_ip, port=4028):
         """Check if hashrate has been unchanged for N collections (unified table)."""
         stagnation_on = self.notification_rules.enabled('hashrate_stagnation')
         restart_on = self.notification_rules.enabled('auto_restart')
@@ -318,7 +318,7 @@ class AvalonCollector:
                         )
                     if restart_on:
                         logger.info(f"Attempting automatic restart for device {device_id} due to hashrate stagnation")
-                        self.restart_device(device_ip, device_id, device_name)
+                        self.restart_device(device_ip, device_id, device_name, port=port)
 
         except Exception as e:
             logger.error(f"Error checking hashrate stagnation for {device_id}: {e}")
@@ -685,7 +685,7 @@ class AvalonCollector:
                     )
                 self.check_hashrate_stagnation(
                     device_db_id, device_id, device_name,
-                    snapshot.mining.hashrate_ghs, device_ip,
+                    snapshot.mining.hashrate_ghs, device_ip, port=api_port,
                 )
                 run_device_health_checks(
                     database_url=self.database_url,
