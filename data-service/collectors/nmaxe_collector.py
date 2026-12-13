@@ -46,7 +46,7 @@ class NMAxeCollector:
     def __init__(self, database_url):
         self.database_url = database_url
         self.devices = []
-        self.telegram_notifier = TelegramNotifier()
+        self.telegram_notifier = TelegramNotifier(bot_token='', chat_id='')
         self.discord_notifier = DiscordNotifier()
         self.push_notifier = PushNotifier()
         self.notification_rules = NotificationRules()
@@ -57,7 +57,7 @@ class NMAxeCollector:
         if enabled and bot_token and chat_id:
             self.telegram_notifier = TelegramNotifier(bot_token=bot_token, chat_id=chat_id)
         else:
-            self.telegram_notifier = TelegramNotifier()
+            self.telegram_notifier = TelegramNotifier(bot_token='', chat_id='')
 
     def update_discord_settings(self, enabled, webhook_url):
         if enabled:

@@ -16,8 +16,9 @@ class TelegramNotifier:
     """Handles Telegram notifications for mining alerts."""
 
     def __init__(self, bot_token: Optional[str] = None, chat_id: Optional[str] = None):
-        self.bot_token = bot_token or os.getenv('TELEGRAM_BOT_TOKEN')
-        self.chat_id = chat_id or os.getenv('TELEGRAM_CHAT_ID')
+        # Fall back to the environment only when no value is passed; '' means disabled
+        self.bot_token = os.getenv('TELEGRAM_BOT_TOKEN') if bot_token is None else bot_token
+        self.chat_id = os.getenv('TELEGRAM_CHAT_ID') if chat_id is None else chat_id
 
         # Debug logging for configuration
         logger.info(f"Telegram bot token configured: {bool(self.bot_token)}")
