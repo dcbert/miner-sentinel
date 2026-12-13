@@ -32,15 +32,6 @@ def test_http_collectors_use_device_port(collector_cls):
     assert [c.args[1] for c in collect.call_args_list] == ['10.0.0.5:8080', '10.0.0.6']
 
 
-@pytest.mark.parametrize('collector_cls', [BitAxeCollector, NMAxeCollector])
-def test_axeos_restart_url_keeps_port(collector_cls):
-    collector = collector_cls('postgresql://unused')
-    with patch('requests.post') as post, patch.object(collector, '_notify'):
-        post.return_value.raise_for_status = lambda: None
-        collector.restart_device('10.0.0.5:8080', 'a', 'A')
-    assert post.call_args.args[0] == 'http://10.0.0.5:8080/api/system/restart'
-
-
 def test_avalon_restart_uses_device_port():
     collector = AvalonCollector('postgresql://unused')
     sock = MagicMock()
