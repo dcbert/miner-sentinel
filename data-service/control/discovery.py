@@ -85,6 +85,9 @@ def _hosts_from_cidr(cidr: str, limit: int = 254) -> list[str]:
     return hosts
 
 
+MAX_NETWORKS = 4
+
+
 def discover_lan(
     *,
     cidr: str | None = None,
@@ -92,32 +95,46 @@ def discover_lan(
     max_workers: int = 32,
 ) -> list[dict[str, Any]]:
     """
-    Scan a /24 (or provided CIDR) for AxeOS HTTP and cgminer TCP miners.
+    Scan a private CIDR if given, else the /24 of every private seed IP, for AxeOS HTTP and cgminer TCP miners.
 
-    If cidr is omitted, derive /24 from the first seed IP, else default 192.168.1.0/24.
+    Raises ValueError when there is nothing to scan or the request is outside the limits.
     """
-    hosts: list[str] = []
-    if seed_ips:
-        # Always probe seeds first
-        for ip in seed_ips:
-            if ip and ip not in hosts:
-                hosts.append(ip)
+    seeds: list[str] = []
+    for ip in seed_ips or []:
+        try:
+            addr = ipaddress.ip_address(ip)
+        except ValueError:
+            continue
+        if addr.is_private and str(addr) not in seeds:
+            seeds.append(str(addr))
 
+    networks: list[str] = []
     if cidr:
-        for h in _hosts_from_cidr(cidr):
+        net = ipaddress.ip_network(cidr, strict=False)
+        if net.num_addresses > 256:
+            raise ValueError(f'Subnet {net} is too large: use a /24 or smaller')
+        if not net.is_private:
+            raise ValueError(f'Subnet {net} is not a private (LAN) network')
+        networks.append(str(net))
+        seeds = [ip for ip in seeds if ipaddress.ip_address(ip) in net]
+    else:
+        for ip in seeds:
+            net = str(ipaddress.ip_network(f'{ip}/24', strict=False))
+            if net not in networks:
+                networks.append(net)
+    if not networks:
+        raise ValueError('Nothing to scan: add a device first or enter a subnet such as 192.168.0.0/24')
+    if len(networks) > MAX_NETWORKS:
+        raise ValueError(
+            f'Your miners are on {len(networks)} subnets; Discover LAN scans at most {MAX_NETWORKS}. '
+            'Enter one subnet to scan it alone.'
+        )
+
+    hosts: list[str] = list(seeds)
+    for net in networks:
+        for h in _hosts_from_cidr(net):
             if h not in hosts:
                 hosts.append(h)
-    elif seed_ips:
-        try:
-            first = ipaddress.ip_address(seed_ips[0])
-            derived = str(ipaddress.ip_network(f'{first}/24', strict=False))
-            for h in _hosts_from_cidr(derived):
-                if h not in hosts:
-                    hosts.append(h)
-        except ValueError:
-            pass
-    else:
-        hosts.extend(_hosts_from_cidr('192.168.1.0/24'))
 
     found: list[dict[str, Any]] = []
     seen_ips: set[str] = set()

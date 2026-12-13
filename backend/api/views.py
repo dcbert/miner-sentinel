@@ -982,10 +982,7 @@ def discover_devices_view(request):
     try:
         resp = requests.post(
             f'{_data_service_url()}/discover',
-            json={
-                'cidr': body.get('cidr'),
-                'seed_ips': body.get('seed_ips'),
-            },
+            json={'cidr': body.get('cidr')},
             timeout=120,
         )
     except requests.exceptions.RequestException as e:

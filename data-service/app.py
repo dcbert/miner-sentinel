@@ -748,13 +748,16 @@ def discover_devices():
     LAN scan for AxeOS HTTP + cgminer :4028.
 
     Body (optional): { cidr?, seed_ips? }
-    Defaults to /24 of known devices or 192.168.1.0/24.
+    Scans cidr alone if given, else the /24 of every seed IP; seed IPs default to the registered devices.
     """
     body = request.get_json(silent=True) or {}
-    cidr = (body.get('cidr') or '').strip() or None
+    raw_cidr = body.get('cidr')
+    if raw_cidr is not None and not isinstance(raw_cidr, str):
+        return jsonify({'ok': False, 'error': 'cidr must be a string such as 192.168.0.0/24'}), 400
+    cidr = (raw_cidr or '').strip() or None
     seed_ips = body.get('seed_ips') if isinstance(body.get('seed_ips'), list) else None
 
-    if not seed_ips:
+    if not seed_ips and not cidr:
         try:
             conn = psycopg2.connect(DATABASE_URL)
             cursor = conn.cursor()
@@ -764,25 +767,22 @@ def discover_devices():
             conn.close()
         except Exception as e:
             logger.warning('Could not load seed IPs for discovery: %s', e)
-            seed_ips = None
-
-    # Lab defaults help smoke-test when registry is empty
-    if not seed_ips:
-        seed_ips = ['192.168.1.7', '192.168.1.11', '192.168.1.12']
+            return jsonify({'ok': False, 'error': 'Could not load the registered miners; try again or enter a subnet'}), 503
 
     try:
         found = discover_lan(cidr=cidr, seed_ips=seed_ips)
-        return jsonify({
-            'ok': True,
-            'count': len(found),
-            'devices': found,
-            'cidr': cidr,
-            'seed_ips': seed_ips,
-        })
+    except ValueError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
     except Exception as e:
         logger.error('Discovery failed: %s', e, exc_info=True)
         return jsonify({'ok': False, 'error': str(e)}), 500
-
+    return jsonify({
+        'ok': True,
+        'count': len(found),
+        'devices': found,
+        'cidr': cidr,
+        'seed_ips': seed_ips,
+    })
 
 if __name__ == '__main__':
     logger.info("Starting Data Collection Service")
