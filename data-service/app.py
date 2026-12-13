@@ -748,7 +748,7 @@ def discover_devices():
     LAN scan for AxeOS HTTP + cgminer :4028.
 
     Body (optional): { cidr?, seed_ips? }
-    Defaults to /24 of known devices or 192.168.1.0/24.
+    Scans cidr plus the /24 of every seed IP; seed IPs default to the registered devices.
     """
     body = request.get_json(silent=True) or {}
     cidr = (body.get('cidr') or '').strip() or None
@@ -766,23 +766,20 @@ def discover_devices():
             logger.warning('Could not load seed IPs for discovery: %s', e)
             seed_ips = None
 
-    # Lab defaults help smoke-test when registry is empty
-    if not seed_ips:
-        seed_ips = ['192.168.1.7', '192.168.1.11', '192.168.1.12']
-
     try:
         found = discover_lan(cidr=cidr, seed_ips=seed_ips)
-        return jsonify({
-            'ok': True,
-            'count': len(found),
-            'devices': found,
-            'cidr': cidr,
-            'seed_ips': seed_ips,
-        })
+    except ValueError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
     except Exception as e:
         logger.error('Discovery failed: %s', e, exc_info=True)
         return jsonify({'ok': False, 'error': str(e)}), 500
-
+    return jsonify({
+        'ok': True,
+        'count': len(found),
+        'devices': found,
+        'cidr': cidr,
+        'seed_ips': seed_ips,
+    })
 
 if __name__ == '__main__':
     logger.info("Starting Data Collection Service")

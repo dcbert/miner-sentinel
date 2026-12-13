@@ -73,6 +73,7 @@ export default function SettingsPage() {
   const [success, setSuccess] = useState(null)
   const [discovering, setDiscovering] = useState(false)
   const [discovered, setDiscovered] = useState([])
+  const [discoverSubnet, setDiscoverSubnet] = useState('')
 
   // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -321,9 +322,8 @@ export default function SettingsPage() {
     try {
       setDiscovering(true)
       setError(null)
-      const res = await api.post('/api/devices/discover/', {
-        seed_ips: ['192.168.1.7', '192.168.1.11', '192.168.1.12'],
-      })
+      const cidr = discoverSubnet.trim()
+      const res = await api.post('/api/devices/discover/', cidr ? { cidr } : {})
       setDiscovered(res.data?.devices || [])
       setSuccess(`Discovery found ${res.data?.count ?? 0} device(s)`)
       setTimeout(() => setSuccess(null), 4000)
@@ -655,6 +655,14 @@ export default function SettingsPage() {
                   <Download className="h-4 w-4 mr-2" />
                   Export CSV
                 </Button>
+                <Input
+                  value={discoverSubnet}
+                  onChange={(e) => setDiscoverSubnet(e.target.value)}
+                  placeholder="Subnet, e.g. 192.168.0.0/24"
+                  aria-label="Subnet to scan"
+                  title="Optional. Discover LAN always scans the /24 of every registered miner; add a subnet to scan another one."
+                  className="w-full sm:w-56"
+                />
                 <Button variant="outline" onClick={handleDiscover} disabled={discovering} className="w-full sm:w-auto">
                   <Radar className={`h-4 w-4 mr-2 ${discovering ? 'animate-spin' : ''}`} />
                   {discovering ? 'Scanning…' : 'Discover LAN'}
