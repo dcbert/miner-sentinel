@@ -42,11 +42,16 @@ docker compose exec backend python manage.py verify_device_unification
 
 ## Production compose
 
-`docker-compose.prod.yml` is a template: replace the `your-registry.example.com/...` image names with images you built or pulled. Its backend healthcheck calls a route that no longer exists, and the image has no `curl`, so the backend shows as unhealthy; remove or replace that healthcheck. It does not create a login; after the first start run:
+`docker-compose.prod.yml` uses the published images `dcbert/minersentinel-*` (tag from `MINERSENTINEL_VERSION`, default `latest`). Set `DEFAULT_PASSWORD` in `.env` first: the compose file refuses to run without it, for every command including `down` and `logs`.
 
 ```bash
-docker compose -f docker-compose.prod.yml exec backend python manage.py createsuperuser
+docker compose -f docker-compose.prod.yml up -d
 ```
+
+- Web app on `http://<server>:3000`, API on port 8000.
+- The login user (`DEFAULT_USERNAME`, default `satoshi`) is created on the first start.
+- The data service starts after the backend is healthy. If it does not start, check `docker compose -f docker-compose.prod.yml logs backend` first.
+- To upgrade: `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`.
 
 ## Change your password
 
