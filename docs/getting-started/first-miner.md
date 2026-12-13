@@ -27,9 +27,15 @@ Open the web app and sign in ([Umbrel](./umbrel) or [Docker](./docker) login). Y
 
 **Settings → Devices → Discover LAN** lists the AxeOS (Bitaxe, NerdQAxe) and Avalon miners it finds, and you add them with one click.
 
-::: warning Current limits of Discover LAN
-- It only scans the network **192.168.1.0/24** (addresses 192.168.1.1 to 192.168.1.254). If your network uses other addresses, add miners by hand.
-- An NMAxe is found but labelled as a Bitaxe, and a NerdNOS is not found. Add both by hand with the right make.
+Which addresses it scans:
+
+- **Subnet field empty:** the /24 network of every miner you already registered (for example `192.168.0.1`–`192.168.0.254`), up to 4 networks.
+- **Subnet field filled** (for example `192.168.0.0/24`): only that network. Use this for your first miner, or for miners on a network with no registered miner yet.
+
+Only private (LAN) networks of size /24 or smaller are scanned.
+
+::: info
+An NMAxe is found and labelled as a Bitaxe; both use the same API. A NerdNOS is not found: add it by hand.
 :::
 
 ## See the first data

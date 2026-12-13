@@ -14,10 +14,10 @@ Set up channels and rules in **Settings → Notifications**. Every alert is also
 
 Each channel has a **test** button. It uses the values in the form, so you can test before you save or enable the channel.
 
-Tokens and webhook URLs are **write-only**: after saving, the app only shows that they are set. Saving an empty field keeps the old value; to stop a channel, turn it off.
+Tokens and webhook URLs are **write-only**: after saving, the app only shows that they are set. Saving an empty field keeps the old value. To delete a saved value, click the **trash** button next to it, then **Save**. To stop a channel, turn it off.
 
 ::: tip Environment variables
-Channels can also take their values from environment variables (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `DISCORD_WEBHOOK_URL`, `NTFY_URL`, `NTFY_TOKEN`, `GOTIFY_URL`, `GOTIFY_TOKEN`, `ALERT_WEBHOOK_URL`). Values in Settings win. Note: if `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set in the environment, Telegram messages are sent even when Telegram is turned off in Settings. Remove them from the environment to stop it.
+Channels can also take their values from environment variables (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `DISCORD_WEBHOOK_URL`, `NTFY_URL`, `NTFY_TOKEN`, `GOTIFY_URL`, `GOTIFY_TOKEN`, `ALERT_WEBHOOK_URL`). They are used only when the channel is **on** and no value is saved in Settings. A channel that is off never sends, whatever the environment holds.
 :::
 
 ## Rules
