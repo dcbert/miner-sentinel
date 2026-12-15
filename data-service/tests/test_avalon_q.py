@@ -8,6 +8,9 @@ Fixtures in fixtures/avalon/:
   plain-text replies. The JSON shape is a reconstruction; avalon_q_estats_text.raw
   is the docs reply verbatim. Its DNA, MAC, pool user and password are Canaan's
   published sample values.
+- avalon_q_real_*.raw: real estats and version replies from an Avalon Q running
+  firmware 25052801_14a19a2 in Eco mode, posted by a user on GH-35 (MAC and DNA
+  masked by the user). The summary and pools replies reuse the avalon_q_* files.
 """
 
 import json
@@ -84,6 +87,23 @@ def test_avalon_q_hardware_metrics(monkeypatch, estats_file):
     assert hardware['voltage'] == 2.81
     assert data['mining']['hashrate_ghs'] == pytest.approx(45851.03727)
     assert data['system']['model_reported'] == 'Q'
+
+
+def test_avalon_q_real_reply(monkeypatch):
+    files = _files('avalon_q')
+    files['estats'] = 'avalon_q_real_estats.raw'
+    files['version'] = 'avalon_q_real_version.raw'
+    data = _snapshot(monkeypatch, files)
+    hardware = data['hardware']
+
+    assert hardware['temperature_c'] == 63.0
+    assert hardware['power_watts'] == 800.0
+    assert hardware['fan_speed_rpm'] == 1426
+    assert hardware['frequency_mhz'] == 265.6
+    assert hardware['voltage'] == 2.92
+    assert data['system']['model_reported'] == 'Q'
+    # TODO: memory percent is not asserted. It is derived from a 128 MB total
+    # that fits the Nano, and is probably wrong for the Q (MEMFREE[68092]).
 
 
 def test_nano3s_output_unchanged(monkeypatch):
