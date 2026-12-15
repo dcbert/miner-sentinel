@@ -1,5 +1,5 @@
 """
-Avalon Nano 3s device collector
+Avalon home miner collector (Nano 3/3S, Q)
 Uses TCP socket-based cgminer API (port 4028) as documented by Canaan.
 
 Normalizes to canonical units and writes via DeviceDataWriter (unified tables only).
@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 class AvalonCollector:
-    """Collects data from Avalon Nano 3s mining devices."""
+    """Collects data from Avalon home miners (Nano 3/3S, Q)."""
 
     MAKE = 'avalon'
 
@@ -468,19 +468,40 @@ class AvalonCollector:
         except (ValueError, TypeError):
             return 0.0
 
+    @staticmethod
+    def _estats_text(stats_info):
+        """Text holding the bracketed estats fields (OTemp[..], MPO[..], ...).
+
+        Nano 3/3S put it all in 'MM ID0'. The Q uses 'MM ID0:Summary' plus
+        'HBinfo' for per-board values (PVT_V0). Only module 0 is read, as before.
+        A reply that is not valid JSON arrives as 'raw_response'.
+        """
+        if not isinstance(stats_info, dict):
+            return ''
+        parts = [
+            stats_info.get('MM ID0') or stats_info.get('MM ID0:Summary'),
+            stats_info.get('HBinfo'),
+            stats_info.get('raw_response'),
+        ]
+        return ' '.join(part for part in parts if isinstance(part, str) and part)
+
     def _parse_temperature_from_stats(self, stats_info):
         """Parse temperature from estats response."""
         try:
-            # Temperature data is in the MM ID0 field
-            mm_id0 = stats_info.get('MM ID0', '')
+            text = self._estats_text(stats_info)
 
             # Look for OTemp[value] pattern
-            otemp_match = re.search(r'OTemp\[(\d+)\]', mm_id0)
+            otemp_match = re.search(r'(?<!\w)OTemp\[(\d+)\]', text)
             if otemp_match and otemp_match.group(1) != '-273':  # -273 indicates sensor not available
                 return float(otemp_match.group(1))
 
+            # Q: hash-board outlet, the closest match to the Nano's OTemp
+            hbotemp_match = re.search(r'(?<!\w)HBOTemp\[(\d+)\]', text)
+            if hbotemp_match:
+                return float(hbotemp_match.group(1))
+
             # Fallback to TAvg[value]
-            tavg_match = re.search(r'TAvg\[(\d+)\]', mm_id0)
+            tavg_match = re.search(r'(?<!\w)TAvg\[(\d+)\]', text)
             if tavg_match:
                 return float(tavg_match.group(1))
 
@@ -496,15 +517,15 @@ class AvalonCollector:
         Prefer MPO (direct watts) when present; fallback to PS last value.
         """
         try:
-            mm_id0 = stats_info.get('MM ID0', '')
+            text = self._estats_text(stats_info)
 
             # Prefer MPO field (often the reliable direct watts value, especially for Nano 3)
-            mpo_match = re.search(r'MPO\[(\d+)\]', mm_id0)
+            mpo_match = re.search(r'(?<!\w)MPO\[(\d+)\]', text)
             if mpo_match:
                 return float(mpo_match.group(1))
 
             # Fallback: PS array last value (index 6 in 7-element PS[...])
-            ps_match = re.search(r'PS\[([^\]]+)\]', mm_id0)
+            ps_match = re.search(r'(?<!\w)PS\[([^\]]+)\]', text)
             if ps_match:
                 ps_values = ps_match.group(1).split()
                 if len(ps_values) >= 7:
@@ -515,7 +536,7 @@ class AvalonCollector:
                     return power_watts
 
             # Fallback: Try ATA2 array first value
-            ata2_match = re.search(r'ATA2\[([^\]]+)\]', mm_id0)
+            ata2_match = re.search(r'(?<!\w)ATA2\[([^\]]+)\]', text)
             if ata2_match:
                 ata2_values = ata2_match.group(1).split('-')
                 if len(ata2_values) >= 1:
@@ -528,9 +549,9 @@ class AvalonCollector:
     def _parse_fan_speed_from_stats(self, stats_info):
         """Parse fan speed from estats response."""
         try:
-            # Fan speed is in MM ID0 field: Fan1[1520]
-            mm_id0 = stats_info.get('MM ID0', '')
-            fan_match = re.search(r'Fan1\[(\d+)\]', mm_id0)
+            # Fan speed is in estats: Fan1[1520]
+            text = self._estats_text(stats_info)
+            fan_match = re.search(r'(?<!\w)Fan1\[(\d+)\]', text)
 
             if fan_match:
                 return int(fan_match.group(1))
@@ -541,9 +562,9 @@ class AvalonCollector:
     def _parse_frequency_from_stats(self, stats_info):
         """Parse frequency from estats response."""
         try:
-            # Frequency is in MM ID0 field: Freq[464.89]
-            mm_id0 = stats_info.get('MM ID0', '')
-            freq_match = re.search(r'Freq\[([\d.]+)\]', mm_id0)
+            # Frequency is in estats: Freq[464.89]
+            text = self._estats_text(stats_info)
+            freq_match = re.search(r'(?<!\w)Freq\[([\d.]+)\]', text)
 
             if freq_match:
                 return float(freq_match.group(1))
@@ -555,8 +576,8 @@ class AvalonCollector:
         """Parse voltage from estats response."""
         try:
             # Voltage information is in PVT_V0 field: PVT_V0[299 303 301 303 300 301 306 301 297 296 303 305]
-            mm_id0 = stats_info.get('MM ID0', '')
-            pvt_v0_match = re.search(r'PVT_V0\[([^\]]+)\]', mm_id0)
+            text = self._estats_text(stats_info)
+            pvt_v0_match = re.search(r'(?<!\w)PVT_V0\[([^\]]+)\]', text)
 
             if pvt_v0_match:
                 # Get first voltage value and convert from centivolts to volts
@@ -571,9 +592,9 @@ class AvalonCollector:
     def _parse_memory_usage_from_stats(self, stats_info):
         """Parse memory usage from estats response."""
         try:
-            # Memory free is in MM ID0 field: MEMFREE[63728]
-            mm_id0 = stats_info.get('MM ID0', '')
-            memfree_match = re.search(r'MEMFREE\[(\d+)\]', mm_id0)
+            # Memory free is in estats: MEMFREE[63728]
+            text = self._estats_text(stats_info)
+            memfree_match = re.search(r'(?<!\w)MEMFREE\[(\d+)\]', text)
 
             if memfree_match:
                 free_kb = float(memfree_match.group(1))
