@@ -125,8 +125,8 @@ describe('OverviewDashboard (smoke + global time range)', () => {
 
     // Page chrome title lives in Layout; Overview content starts with range caption
     expect(await screen.findByText(/Live metrics now/i)).toBeInTheDocument()
-    // Default global range is last 30 days
-    expect(screen.queryAllByText(/last 30 days/i).length).toBeGreaterThan(0)
+    // Default global range is last 24 hours
+    expect(screen.queryAllByText(/last 24 hours/i).length).toBeGreaterThan(0)
 
     await waitFor(() => {
       expect(screen.queryAllByText(/Total Hashrate/i).length).toBeGreaterThan(0)

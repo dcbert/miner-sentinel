@@ -31,17 +31,17 @@ describe('timeRange helpers', () => {
     vi.useRealTimers()
   })
 
-  it('defaults to 30d ending at now', () => {
+  it('defaults to 24h ending at now', () => {
     const now = new Date('2026-07-23T12:00:00.000Z')
     const range = resolveTimeRange(null, now)
-    expect(range.key).toBe('30d')
+    expect(range.key).toBe('24h')
     expect(range.key).toBe(DEFAULT_TIME_RANGE_KEY)
     expect(range.mode).toBe('preset')
-    expect(range.hours).toBe(24 * 30)
-    expect(range.days).toBe(30)
+    expect(range.hours).toBe(24)
+    expect(range.days).toBe(1)
     expect(range.to.getTime()).toBe(now.getTime())
-    expect(range.from.getTime()).toBe(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-    expect(range.label).toMatch(/30 days/i)
+    expect(range.from.getTime()).toBe(now.getTime() - 24 * 60 * 60 * 1000)
+    expect(range.label).toMatch(/24 hours/i)
   })
 
   it('resolves 7d preset', () => {

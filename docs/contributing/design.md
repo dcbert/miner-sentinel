@@ -59,7 +59,8 @@ Sort alerts with the most severe first, then the newest. Each row shows a severi
 
 ## Charts
 
-- One colour per metric, fixed.
+- Use `MetricChart` (`frontend/src/components/charts/`) for every chart. Do not use Recharts directly in a page.
+- One colour per metric, fixed: hashrate amber, temperature teal, power violet, shares neutral grey (`--metric-*` tokens). Red is only for threshold lines.
 - Light horizontal grid.
 - Y axis with a unit and at most 5 ticks.
 - Legend at the top right.

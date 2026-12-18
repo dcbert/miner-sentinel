@@ -21,7 +21,7 @@ export const TIME_RANGE_PRESETS = [
   { key: '90d', label: 'Last 90 days', shortLabel: '90d', hours: 24 * 90 },
 ]
 
-export const DEFAULT_TIME_RANGE_KEY = '30d'
+export const DEFAULT_TIME_RANGE_KEY = '24h'
 
 const PRESET_MAP = Object.fromEntries(TIME_RANGE_PRESETS.map((p) => [p.key, p]))
 
@@ -115,7 +115,7 @@ export function resolveTimeRange(stored, now = new Date()) {
  */
 export function toTimeRangeParams(range) {
   if (!range) {
-    return { hours: 24 * 30, days: 30 }
+    return { hours: 24, days: 1 }
   }
   const params = {
     hours: range.hours,

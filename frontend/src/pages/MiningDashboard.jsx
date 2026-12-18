@@ -18,9 +18,9 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom';
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import ChartFrame from '@/components/charts/ChartFrame'
+import MetricChart from '@/components/charts/MetricChart'
 import AdvisorPanel from '@/components/devices/AdvisorPanel'
 import MakeBadge, { makeIconPlateClass } from '@/components/devices/MakeBadge';
 import EmptyState from '@/components/feedback/EmptyState'
@@ -51,6 +51,7 @@ import {
   formatDifficulty,
   formatHashrate,
   formatDateTime,
+  formatAxisShares,
   formatEnergy,
   formatNumber,
   formatPower,
@@ -58,10 +59,19 @@ import {
   formatTimestamp,
 } from '@/lib/formatters';
 import { useTimeRange } from '@/lib/TimeRangeContext';
-import { getChartTimeAxisConfig, formatRangeWindow, toTimeRangeParams } from '@/lib/timeRange'
+import { formatRangeWindow, toTimeRangeParams } from '@/lib/timeRange'
 import { cn } from '@/lib/utils'
 
 // Device card with quick stats
+const HASHRATE_SERIES = [
+  { key: 'hashrate_1m_ghs', name: '1m hashrate', metric: 'hashrate', type: 'area', format: formatHashrate },
+  { key: 'hashrate_1d_ghs', name: '24h hashrate', metric: 'hashrate', dashed: true, format: formatHashrate },
+]
+
+const SHARES_SERIES = [
+  { key: 'shares', name: 'Total shares', metric: 'shares', format: formatNumber, tickFormat: formatAxisShares },
+]
+
 function DeviceCard({ device, miningStats, hardwareStats, deviceType, onClick }) {
   const status = getDeviceStatus(device)
   const temp = hardwareStats?.temperature_c
@@ -259,40 +269,6 @@ export default function MiningDashboard() {
     }))
 
   const formatShares = (shares) => formatNumber(shares)
-
-  // Adaptive X-axis labels based on selected global time range
-  const timeAxis = getChartTimeAxisConfig(range.hours)
-
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="rounded-lg border bg-background/95 backdrop-blur p-3 shadow-lg">
-          <div className="text-xs text-muted-foreground mb-2">
-            {timeAxis.tooltip(label)}
-          </div>
-          <div className="space-y-1">
-            {payload.map((entry, index) => (
-              <div key={index} className="flex justify-between items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <div
-                    className="w-3 h-3 rounded-full"
-                    style={{ backgroundColor: entry.color }}
-                  ></div>
-                  <span className="text-[0.70rem] uppercase text-muted-foreground">
-                    {entry.name}
-                  </span>
-                </div>
-                <span className="font-bold" style={{ color: entry.color }}>
-                  {entry.dataKey.includes('hashrate') ? formatHashrate(entry.value) : formatNumber(entry.value)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )
-    }
-    return null
-  }
 
   const formatEpoch = (seconds) => (seconds ? formatDateTime(seconds * 1000) : formatDateTime(null))
 
@@ -815,71 +791,8 @@ export default function MiningDashboard() {
             loading={loading && hashrateChartData.length === 0}
             empty={!loading && hashrateChartData.length === 0}
             heightClass="h-[280px] sm:h-[320px]"
-            legend={
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--chart-2)]" />
-                  1m
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[var(--chart-1)]" />
-                  24h
-                </span>
-              </div>
-            }
           >
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={hashrateChartData}>
-                <defs>
-                  <linearGradient id="colorHashrate1m" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--chart-2)" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="var(--chart-2)" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="colorHashrate1d" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
-                <XAxis
-                  dataKey="time"
-                  tickFormatter={timeAxis.tick}
-                  minTickGap={timeAxis.minTickGap}
-                  interval={timeAxis.interval}
-                  className="text-xs"
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tickFormatter={(value) => formatHashrate(value)}
-                  domain={['dataMin', 'dataMax']}
-                  className="text-xs"
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Area
-                  type="monotone"
-                  dataKey="hashrate_1m_ghs"
-                  stroke="var(--chart-2)"
-                  fillOpacity={1}
-                  fill="url(#colorHashrate1m)"
-                  name="1m Hashrate"
-                  dot={false}
-                  strokeWidth={2}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="hashrate_1d_ghs"
-                  stroke="var(--chart-1)"
-                  fillOpacity={1}
-                  fill="url(#colorHashrate1d)"
-                  name="24h Hashrate"
-                  dot={false}
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <MetricChart data={hashrateChartData} series={HASHRATE_SERIES} rangeHours={range.hours} />
           </ChartFrame>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -994,36 +907,7 @@ export default function MiningDashboard() {
             empty={!loading && hashrateChartData.length === 0}
             heightClass="h-[240px] sm:h-[280px]"
           >
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={hashrateChartData}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
-                <XAxis
-                  dataKey="time"
-                  tickFormatter={timeAxis.tick}
-                  minTickGap={timeAxis.minTickGap}
-                  interval={timeAxis.interval}
-                  className="text-xs"
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tickFormatter={(value) => formatNumber(value)}
-                  domain={['dataMin', 'dataMax']}
-                  className="text-xs"
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Line
-                  type="monotone"
-                  dataKey="shares"
-                  stroke="var(--chart-2)"
-                  strokeWidth={2}
-                  name="Total Shares"
-                  dot={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <MetricChart data={hashrateChartData} series={SHARES_SERIES} rangeHours={range.hours} />
           </ChartFrame>
 
           <Card>

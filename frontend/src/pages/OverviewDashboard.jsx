@@ -6,9 +6,6 @@ import {
   DashboardSkeleton,
   HardwareHealthChart,
   MiningPerformanceChart,
-  formatAxisHashrate,
-  formatAxisPower,
-  formatAxisShares,
   getBestShare,
 } from '@/components/dashboard'
 import { formatEfficiency, formatEnergy, formatHashrate, formatPercent, formatPower, formatShares, formatTemp } from '@/lib/formatters'
@@ -421,7 +418,7 @@ export default function OverviewDashboard() {
               <div className="min-w-0">
                 <CardTitle className="text-base font-semibold">Hashrate Performance</CardTitle>
                 <CardDescription>
-                  Fleet hashrate & shares · {range.label.toLowerCase()}
+                  Fleet hashrate · {range.label.toLowerCase()}
                 </CardDescription>
               </div>
               <Badge variant="neutral" className="shrink-0 font-mono tabular-metrics">
@@ -434,8 +431,6 @@ export default function OverviewDashboard() {
               <MiningPerformanceChart
                 data={trends.hourly_hashrate}
                 rangeHours={range.hours}
-                formatAxisHashrate={formatAxisHashrate}
-                formatAxisShares={formatAxisShares}
                 incidents={incidentMarkers}
               />
             </div>
@@ -467,7 +462,6 @@ export default function OverviewDashboard() {
               <HardwareHealthChart
                 data={trends.hourly_hardware}
                 rangeHours={range.hours}
-                formatAxisPower={formatAxisPower}
               />
             </div>
           </CardContent>

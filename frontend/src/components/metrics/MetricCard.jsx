@@ -126,9 +126,9 @@ export default function MetricCard({
         )}
         <div className="min-w-0 flex-1">
           <p className="text-[10px] text-muted-foreground sm:text-xs">{label}</p>
-          <p className="truncate text-base font-bold tabular-metrics sm:text-xl">{value}</p>
+          <p className="break-words text-base font-bold tabular-metrics sm:text-xl">{value}</p>
           {subtitle && (
-            <p className="truncate text-[10px] text-muted-foreground sm:text-xs">{subtitle}</p>
+            <p className="break-words text-[10px] text-muted-foreground sm:text-xs">{subtitle}</p>
           )}
         </div>
       </div>

@@ -22,17 +22,23 @@ describe('GlobalTimeRange', () => {
     localStorage.clear()
   })
 
-  it('shows default Last 30 days on the chip', () => {
+  it('shows default Last 24 hours on the chip', () => {
     renderPicker()
     expect(screen.getByText('Range')).toBeInTheDocument()
-    expect(screen.getByText('Last 30 days')).toBeInTheDocument()
+    expect(screen.getByText('Last 24 hours')).toBeInTheDocument()
+  })
+
+  it('keeps a saved range over the default', () => {
+    localStorage.setItem(TIME_RANGE_STORAGE_KEY, JSON.stringify({ mode: 'preset', key: '7d' }))
+    renderPicker()
+    expect(screen.getByText('Last 7 days')).toBeInTheDocument()
   })
 
   it('opens presets and selects 7 days', async () => {
     const user = userEvent.setup()
     renderPicker()
 
-    await user.click(screen.getByRole('button', { name: /last 30 days/i }))
+    await user.click(screen.getByRole('button', { name: /last 24 hours/i }))
     expect(screen.getByRole('dialog', { name: /select time range/i })).toBeInTheDocument()
 
     await user.click(screen.getByText('Last 7 days'))
@@ -49,7 +55,7 @@ describe('GlobalTimeRange', () => {
     const user = userEvent.setup()
     renderPicker()
 
-    await user.click(screen.getByRole('button', { name: /last 30 days/i }))
+    await user.click(screen.getByRole('button', { name: /last 24 hours/i }))
     await user.click(screen.getByRole('button', { name: /^custom$/i }))
 
     const from = screen.getByLabelText('From')
