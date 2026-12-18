@@ -20,7 +20,7 @@ export default function ErrorState({
       )}
       role="alert"
     >
-      <div className="mb-3 rounded-lg bg-destructive/10 p-3 text-destructive">
+      <div className="mb-3 rounded-lg bg-destructive/10 p-3 text-status-critical-fg">
         <Icon className="h-6 w-6" strokeWidth={1.75} />
       </div>
       <h3 className="text-base font-semibold tracking-tight">{title}</h3>

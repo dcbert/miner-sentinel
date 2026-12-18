@@ -23,11 +23,11 @@ export function StatRow({ label, value, variant = "default" }) {
   const getVariantClass = (variant) => {
     switch (variant) {
       case 'destructive':
-        return 'text-destructive'
+        return 'text-status-critical-fg'
       case 'success':
-        return 'text-green-500'
+        return 'text-status-online-fg'
       case 'warning':
-        return 'text-yellow-500'
+        return 'text-status-warning-fg'
       case 'primary':
         return 'text-primary'
       default:

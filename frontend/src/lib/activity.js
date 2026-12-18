@@ -2,6 +2,7 @@
  * Activity / alert event classification and display helpers.
  * Problems need attention; highlights are celebrations / news (not "open problems").
  */
+import { deviceDetailPath } from '@/lib/devices'
 import {
   Award,
   Fan,
@@ -114,29 +115,34 @@ const EVENT_META = {
 
 const TONE_STYLES = {
   critical: {
-    badge: 'bg-red-500/10 text-red-600 border-red-500/20 dark:text-red-400',
-    strip: 'border-red-500/30 bg-red-500/5',
-    icon: 'text-red-500',
+    badge: 'bg-status-critical/10 text-status-critical-fg border-status-critical/30',
+    strip: 'border-status-critical/30 bg-status-critical/5',
+    icon: 'text-status-critical-fg',
+    dot: 'bg-status-critical',
   },
   warn: {
-    badge: 'bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-400',
-    strip: 'border-amber-500/30 bg-amber-500/5',
-    icon: 'text-amber-500',
+    badge: 'bg-status-warning/10 text-status-warning-fg border-status-warning/30',
+    strip: 'border-status-warning/30 bg-status-warning/5',
+    icon: 'text-status-warning-fg',
+    dot: 'bg-status-warning',
   },
   success: {
-    badge: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-400',
-    strip: 'border-emerald-500/30 bg-emerald-500/5',
-    icon: 'text-emerald-500',
+    badge: 'bg-status-online/10 text-status-online-fg border-status-online/30',
+    strip: 'border-status-online/30 bg-status-online/5',
+    icon: 'text-status-online-fg',
+    dot: 'bg-status-online',
   },
   neutral: {
     badge: 'bg-muted text-muted-foreground border-border',
     strip: 'border-border bg-muted/30',
     icon: 'text-muted-foreground',
+    dot: 'bg-status-stale',
   },
   info: {
-    badge: 'bg-sky-500/10 text-sky-700 border-sky-500/20 dark:text-sky-400',
-    strip: 'border-sky-500/30 bg-sky-500/5',
-    icon: 'text-sky-500',
+    badge: 'bg-muted text-muted-foreground border-border',
+    strip: 'border-border bg-muted/30',
+    icon: 'text-muted-foreground',
+    dot: 'bg-status-stale',
   },
 }
 
@@ -162,4 +168,17 @@ export function severityTone(severity, eventType) {
   if (severity === 'warn') return 'warn'
   if (severity === 'info') return 'info'
   return 'neutral'
+}
+
+const SEVERITY_RANK = { critical: 0, warn: 1 }
+
+/** Critical first, then warnings, then the rest; newest first inside each group. */
+export function sortBySeverity(events) {
+  const rank = (ev) => SEVERITY_RANK[ev.severity] ?? 2
+  const time = (ev) => new Date(ev.created_at).getTime() || 0
+  return [...events].sort((a, b) => rank(a) - rank(b) || time(b) - time(a))
+}
+
+export function eventDevicePath(ev) {
+  return ev.device_make && ev.device_key ? deviceDetailPath(ev.device_make, ev.device_key) : '/mining'
 }

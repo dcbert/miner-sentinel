@@ -1,5 +1,6 @@
 import MakeBadge from '@/components/devices/MakeBadge'
 import StatusIndicator from '@/components/status/StatusIndicator'
+import StatusBadge from '@/components/status/StatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -479,7 +480,7 @@ export default function SettingsPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-9 w-9 text-destructive hover:text-destructive"
+                  className="h-9 w-9 text-status-critical-fg hover:text-status-critical-fg"
                   onClick={() => openDeleteDialog(device)}
                   aria-label={`Delete ${device.device_name}`}
                 >
@@ -531,7 +532,7 @@ export default function SettingsPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-9 w-9 text-destructive hover:text-destructive"
+                        className="h-9 w-9 text-status-critical-fg hover:text-status-critical-fg"
                         onClick={() => openDeleteDialog(device)}
                         aria-label={`Delete ${device.device_name}`}
                       >
@@ -585,9 +586,9 @@ export default function SettingsPage() {
         </Alert>
       )}
       {success && (
-        <Alert className="border-green-500/50 bg-green-500/10">
-          <CheckCircle2 className="h-4 w-4 text-green-500" />
-          <AlertDescription className="text-green-500">{success}</AlertDescription>
+        <Alert className="border-status-online/50 bg-status-online/10">
+          <CheckCircle2 className="h-4 w-4 text-status-online-fg" />
+          <AlertDescription className="text-status-online-fg">{success}</AlertDescription>
         </Alert>
       )}
 
@@ -723,20 +724,11 @@ export default function SettingsPage() {
               <div className="flex flex-col sm:flex-row flex-wrap gap-2 sm:gap-4 min-w-0 max-w-full">
                 <div className="flex items-center gap-2">
                   {collectorStatus?.reachable === false ? (
-                    <Badge variant="outline" className="bg-red-500/10 text-red-500 border-red-500/20">
-                      <AlertCircle className="w-3 h-3 mr-1" />
-                      Unreachable
-                    </Badge>
+                    <StatusBadge status="critical">Unreachable</StatusBadge>
                   ) : collectorStatus?.status === 'degraded' ? (
-                    <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
-                      <AlertCircle className="w-3 h-3 mr-1" />
-                      Degraded
-                    </Badge>
+                    <StatusBadge status="warning">Degraded</StatusBadge>
                   ) : collectorStatus?.reachable || collectorStatus?.status === 'healthy' || collectorStatus?.status === 'starting' ? (
-                    <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
-                      <CheckCircle2 className="w-3 h-3 mr-1" />
-                      {collectorStatus?.status === 'starting' ? 'Starting' : 'Healthy'}
-                    </Badge>
+                    <StatusBadge status="ok">{collectorStatus?.status === 'starting' ? 'Starting' : 'Healthy'}</StatusBadge>
                   ) : (
                     <Badge variant="outline" className="text-muted-foreground">
                       Status unknown
@@ -755,7 +747,7 @@ export default function SettingsPage() {
                   </div>
                 )}
                 {collectorStatus?.last_error && (
-                  <div className="w-full text-xs text-amber-600 break-words">
+                  <div className="w-full text-xs text-status-warning-fg break-words">
                     Last error: {collectorStatus.last_error}
                   </div>
                 )}

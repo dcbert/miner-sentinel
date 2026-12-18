@@ -255,7 +255,7 @@ export default function GlobalTimeRange({ className, compact = false }) {
               </div>
 
               {error && (
-                <p className="text-xs text-destructive" role="alert">{error}</p>
+                <p className="text-xs text-status-critical-fg" role="alert">{error}</p>
               )}
 
               <div className="flex gap-2 pt-1">

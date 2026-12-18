@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardTitle } from '@/components/ui/card'
 import {
   getEventMeta,
+  eventDevicePath,
   getToneStyles,
   isHighlightEvent,
   severityTone,
+  sortBySeverity,
 } from '@/lib/activity'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -159,7 +161,7 @@ export default function ActivityPage() {
         />
       ) : (
         <div className="space-y-2.5">
-          {events.map((ev) => {
+          {(filter === 'problems' ? sortBySeverity(events) : events).map((ev) => {
             const meta = getEventMeta(ev.event_type)
             const tone = severityTone(ev.severity, ev.event_type)
             const styles = getToneStyles(tone)
@@ -172,9 +174,9 @@ export default function ActivityPage() {
                 key={ev.id}
                 className={cn(
                   'overflow-hidden border-border/70 transition-colors',
-                  highlight && 'border-emerald-500/20 bg-emerald-500/[0.03]',
-                  isOpen && tone === 'critical' && 'border-red-500/25',
-                  isOpen && tone === 'warn' && 'border-amber-500/25',
+                  highlight && 'border-status-online/20 bg-status-online/[0.03]',
+                  isOpen && tone === 'critical' && 'border-status-critical/25',
+                  isOpen && tone === 'warn' && 'border-status-warning/25',
                 )}
               >
                 <div className="flex gap-3 p-4 sm:gap-4">
@@ -190,6 +192,11 @@ export default function ActivityPage() {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={cn('h-2.5 w-2.5 shrink-0 rounded-full', styles.dot)}
+                            role="img"
+                            aria-label={`${ev.severity} severity`}
+                          />
                           <Badge variant="outline" className={cn('capitalize', styles.badge)}>
                             {highlight ? 'Highlight' : meta.label}
                           </Badge>
@@ -220,12 +227,8 @@ export default function ActivityPage() {
                           </span>
                           {ev.device_name && (
                             <Link
-                              to={
-                                ev.device_make && ev.device_key
-                                  ? `/devices/${ev.device_make}/${ev.device_key}`
-                                  : '/mining'
-                              }
-                              className="text-primary hover:underline"
+                              to={eventDevicePath(ev)}
+                              className="font-medium text-foreground underline-offset-2 hover:underline"
                             >
                               {ev.device_name}
                               {ev.device_make ? ` · ${ev.device_make}` : ''}

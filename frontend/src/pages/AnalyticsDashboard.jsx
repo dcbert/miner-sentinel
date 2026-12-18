@@ -215,7 +215,7 @@ function EnergyAnalysisCard({ energy }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-          <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-500" />
+          <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
           Energy Consumption
         </CardTitle>
         <CardDescription className="text-xs sm:text-sm">Power usage breakdown by device</CardDescription>
@@ -226,7 +226,7 @@ function EnergyAnalysisCard({ energy }) {
             <p className="text-xs sm:text-sm text-muted-foreground">Total Power Draw</p>
             <p className="text-xl sm:text-3xl font-bold">{formatPower(energy?.current_power_watts)}</p>
           </div>
-          <Battery className="h-8 w-8 sm:h-10 sm:w-10 text-yellow-500/30" />
+          <Battery className="h-8 w-8 sm:h-10 sm:w-10 text-muted-foreground/30" />
         </div>
 
         {devices.length > 0 && (
@@ -302,7 +302,7 @@ function CostAnalysisCard({ cost }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-          <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 text-green-500" />
+          <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 text-status-online-fg" />
           Cost Analysis
         </CardTitle>
         <CardDescription className="text-xs sm:text-sm">
@@ -312,11 +312,11 @@ function CostAnalysisCard({ cost }) {
       <CardContent className="space-y-3 sm:space-y-4">
         {/* Daily Summary - Only show if revenue stats enabled */}
         {showRevenue && (
-          <div className={`p-3 sm:p-4 rounded-lg ${isProfit ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
+          <div className={`p-3 sm:p-4 rounded-lg ${isProfit ? 'bg-status-online/10' : 'bg-status-critical/10'}`}>
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs sm:text-sm text-muted-foreground">Daily Net</p>
-                <p className={`text-lg sm:text-2xl font-bold ${isProfit ? 'text-green-500' : 'text-red-500'}`}>
+                <p className={`text-lg sm:text-2xl font-bold ${isProfit ? 'text-status-online-fg' : 'text-status-critical-fg'}`}>
                   {money(profitability.daily_profit, { signed: true })}
                 </p>
               </div>
@@ -347,14 +347,14 @@ function CostAnalysisCard({ cost }) {
         <div className="grid gap-3 sm:gap-4 grid-cols-2">
           <div className="p-2 sm:p-3 rounded-lg border">
             <p className="text-[10px] sm:text-xs text-muted-foreground">Daily Energy Cost</p>
-            <p className="text-base sm:text-lg font-semibold text-red-400">
+            <p className="text-base sm:text-lg font-semibold text-status-critical-fg">
               {money(energyCosts.daily_cost == null ? null : -energyCosts.daily_cost)}
             </p>
           </div>
           {showRevenue ? (
             <div className="p-2 sm:p-3 rounded-lg border">
               <p className="text-[10px] sm:text-xs text-muted-foreground">Daily Revenue</p>
-              <p className="text-base sm:text-lg font-semibold text-green-400">
+              <p className="text-base sm:text-lg font-semibold text-status-online-fg">
                 {money(revenue.daily_revenue, { signed: true })}
               </p>
             </div>
@@ -382,7 +382,7 @@ function CostAnalysisCard({ cost }) {
               </div>
               <div className="flex justify-between text-xs sm:text-sm font-medium pt-2 border-t">
                 <span>Monthly Profit</span>
-                <span className={(profitability.monthly_profit || 0) >= 0 ? 'text-green-500' : 'text-red-500'}>
+                <span className={(profitability.monthly_profit || 0) >= 0 ? 'text-status-online-fg' : 'text-status-critical-fg'}>
                   {money(profitability.monthly_profit, { signed: true })}
                 </span>
               </div>
@@ -658,7 +658,7 @@ function TopSharesTable({ topShares }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-            <Award className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-500" />
+            <Award className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
             Top 10 Best Shares
           </CardTitle>
           <CardDescription className="text-xs sm:text-sm">All-time highest difficulty shares</CardDescription>
@@ -674,7 +674,7 @@ function TopSharesTable({ topShares }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-          <Award className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-500" />
+          <Award className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
           Top 10 Best Shares
         </CardTitle>
         <CardDescription className="text-xs sm:text-sm">All-time highest difficulty shares</CardDescription>
@@ -731,7 +731,7 @@ function PowerTrendChart({ powerTrend, rangeHours = 24 }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-            <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-orange-500" />
+            <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
             Power & Temperature Trend
           </CardTitle>
           <CardDescription className="text-xs sm:text-sm">Power consumption and temperature over the selected range</CardDescription>
@@ -753,7 +753,7 @@ function PowerTrendChart({ powerTrend, rangeHours = 24 }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-          <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-orange-500" />
+          <Flame className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
           Power & Temperature Trend
         </CardTitle>
         <CardDescription className="text-xs sm:text-sm">Power consumption and temperature over the selected range</CardDescription>
@@ -965,15 +965,15 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
     <div className="space-y-4 sm:space-y-6">
       {/* Hero Stats */}
       <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-3">
-        <Card className="bg-gradient-to-br from-orange-500/10 to-yellow-500/10 border-orange-500/20">
+        <Card>
           <CardHeader className="pb-1 sm:pb-2">
             <CardTitle className="text-xs sm:text-sm font-medium flex items-center gap-2">
-              <Trophy className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-orange-500" />
+              <Trophy className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
               Your Chance Per Block
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold text-orange-500">
+            <div className="text-xl sm:text-2xl font-bold">
               {formatSmallProbability(probabilityPerBlock)}
             </div>
             <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">
@@ -982,15 +982,15 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border-blue-500/20">
+        <Card>
           <CardHeader className="pb-1 sm:pb-2">
             <CardTitle className="text-xs sm:text-sm font-medium flex items-center gap-2">
-              <Timer className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-500" />
+              <Timer className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
               Expected Wait Time
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold text-blue-500">
+            <div className="text-xl sm:text-2xl font-bold">
               {formatLargeTime(expectedYearsToBlock)}
             </div>
             <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">
@@ -999,15 +999,15 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 border-green-500/20">
+        <Card>
           <CardHeader className="pb-1 sm:pb-2">
             <CardTitle className="text-xs sm:text-sm font-medium flex items-center gap-2">
-              <Award className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-green-500" />
+              <Award className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
               Block Reward
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-xl sm:text-2xl font-bold text-green-500">
+            <div className="text-xl sm:text-2xl font-bold">
               {BLOCK_REWARD_BTC} BTC
             </div>
             <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">
@@ -1099,7 +1099,7 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-            <Trophy className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-500" />
+            <Trophy className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" />
             Your Best Achievement
           </CardTitle>
           <CardDescription className="text-xs sm:text-sm">
@@ -1107,12 +1107,12 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between p-3 sm:p-4 rounded-lg bg-gradient-to-r from-yellow-500/10 to-orange-500/10">
+          <div className="flex items-center justify-between p-3 sm:p-4 rounded-lg bg-muted">
             <div>
               <p className="text-xs sm:text-sm text-muted-foreground">All-Time Best Difficulty</p>
-              <p className="text-2xl sm:text-4xl font-bold text-yellow-500">{bestDifficultyFormatted || '0'}</p>
+              <p className="text-2xl sm:text-4xl font-bold">{bestDifficultyFormatted || '0'}</p>
             </div>
-            <Trophy className="h-12 w-12 sm:h-16 sm:w-16 text-yellow-500/30" />
+            <Trophy className="h-12 w-12 sm:h-16 sm:w-16 text-muted-foreground/30" />
           </div>
 
           <div className="mt-3 sm:mt-4 p-3 sm:p-4 rounded-lg bg-muted/30">
@@ -1137,8 +1137,8 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
           <div className="grid gap-3 sm:gap-4 grid-cols-1 md:grid-cols-2">
             <div className="space-y-2 sm:space-y-3">
               <div className="flex items-start gap-2 sm:gap-3">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0">
-                  <span className="text-green-500 text-sm sm:text-base">🎲</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                  <span className="text-muted-foreground text-sm sm:text-base">🎲</span>
                 </div>
                 <div>
                   <p className="font-medium text-sm sm:text-base">The Lottery</p>
@@ -1148,8 +1148,8 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
                 </div>
               </div>
               <div className="flex items-start gap-2 sm:gap-3">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
-                  <span className="text-blue-500 text-sm sm:text-base">🌐</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                  <span className="text-muted-foreground text-sm sm:text-base">🌐</span>
                 </div>
                 <div>
                   <p className="font-medium text-sm sm:text-base">Decentralization</p>
@@ -1161,8 +1161,8 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
             </div>
             <div className="space-y-2 sm:space-y-3">
               <div className="flex items-start gap-2 sm:gap-3">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-purple-500/20 flex items-center justify-center flex-shrink-0">
-                  <span className="text-purple-500 text-sm sm:text-base">📚</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                  <span className="text-muted-foreground text-sm sm:text-base">📚</span>
                 </div>
                 <div>
                   <p className="font-medium text-sm sm:text-base">Learn Bitcoin</p>
@@ -1172,8 +1172,8 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
                 </div>
               </div>
               <div className="flex items-start gap-2 sm:gap-3">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-orange-500/20 flex items-center justify-center flex-shrink-0">
-                  <span className="text-orange-500 text-sm sm:text-base">🔥</span>
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                  <span className="text-muted-foreground text-sm sm:text-base">🔥</span>
                 </div>
                 <div>
                   <p className="font-medium text-sm sm:text-base">Space Heater</p>

@@ -27,7 +27,7 @@ import ErrorState from '@/components/feedback/ErrorState'
 import DataFreshness from '@/components/metrics/DataFreshness'
 import HealthBar from '@/components/metrics/HealthBar'
 import MetricCard from '@/components/metrics/MetricCard'
-import StatusIndicator from '@/components/status/StatusIndicator'
+import StatusBadge from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -256,13 +256,13 @@ export default function BitAxeDeviceDetails() {
           </div>
         </div>
         <div className="flex items-center gap-2 self-end sm:gap-3 sm:self-auto">
-          <Badge
-            variant={isOnline ? 'default' : deviceStatus === 'stale' ? 'secondary' : 'destructive'}
-            className="px-2 py-1 text-xs sm:px-3 sm:py-1.5 sm:text-sm"
+          <StatusBadge
+            status={deviceStatus === 'online' ? 'online' : deviceStatus === 'stale' ? 'stale' : deviceStatus === 'inactive' ? 'unknown' : 'offline'}
+            pulse={isOnline}
+            className="sm:px-3 sm:py-1.5 sm:text-sm"
           >
-            <StatusIndicator status={deviceStatus === 'online' ? 'online' : deviceStatus === 'stale' ? 'stale' : deviceStatus === 'inactive' ? 'unknown' : 'offline'} size="sm" />
-            <span className="ml-1.5 sm:ml-2">{deviceStatusLabel(deviceStatus)}</span>
-          </Badge>
+            {deviceStatusLabel(deviceStatus)}
+          </StatusBadge>
           <Button variant="outline" size="sm" onClick={fetchDeviceDetails} disabled={loading} className="h-8 sm:h-9">
             <RefreshCw className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${loading ? 'animate-spin' : ''}`} />
             <span className="ml-2 hidden sm:inline">Refresh</span>
@@ -347,14 +347,14 @@ export default function BitAxeDeviceDetails() {
       {/* PERFORMANCE SUMMARY BAR */}
       {/* ============================================ */}
       {latest_system && latest_mining && (
-        <Card className={`bg-gradient-to-r from-muted/50 to-muted/30 ${isOfflineLike ? 'opacity-80' : ''}`}>
+        <Card className={isOfflineLike ? 'opacity-80' : ''}>
           <CardContent className="py-3 sm:py-4">
             <div className="grid gap-4 sm:gap-6 grid-cols-3">
               <div className="text-center sm:text-left">
                 <p className="text-[10px] sm:text-xs text-muted-foreground mb-0.5 sm:mb-1">Performance</p>
                 <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 justify-center sm:justify-start">
                   <span className="text-lg sm:text-2xl font-bold">{formatPercent(efficiencyPercent)}</span>
-                  {!isOfflineLike && efficiencyPercent >= 95 && <Badge variant="default" className="text-[10px] sm:text-xs">Optimal</Badge>}
+                  {!isOfflineLike && efficiencyPercent >= 95 && <StatusBadge status="ok">Optimal</StatusBadge>}
                 </div>
               </div>
               <div className="text-center">
@@ -363,7 +363,7 @@ export default function BitAxeDeviceDetails() {
               </div>
               <div className="text-center sm:text-right">
                 <p className="text-[10px] sm:text-xs text-muted-foreground mb-0.5 sm:mb-1">Best Ever</p>
-                <span className="text-lg sm:text-2xl font-bold text-primary">{formatDifficulty(latest_mining.best_difficulty)}</span>
+                <span className="text-lg sm:text-2xl font-bold">{formatDifficulty(latest_mining.best_difficulty)}</span>
               </div>
             </div>
           </CardContent>
@@ -467,9 +467,9 @@ export default function BitAxeDeviceDetails() {
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base">Temperature</CardTitle>
-                  <Badge variant={tempStatus === 'good' ? 'secondary' : tempStatus === 'warning' ? 'outline' : 'destructive'}>
+                  <StatusBadge status={tempStatus === 'good' ? 'ok' : tempStatus === 'warning' ? 'warning' : 'critical'}>
                     {formatTemp(latest_hardware?.temperature_c)}
-                  </Badge>
+                  </StatusBadge>
                 </div>
               </CardHeader>
               <CardContent>
@@ -608,11 +608,11 @@ export default function BitAxeDeviceDetails() {
             <>
               {/* Top Row - Key Hardware Info */}
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-500/20">
+                <Card>
                   <CardContent className="pt-4">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-blue-500/20">
-                        <Cpu className="h-5 w-5 text-blue-400" />
+                      <div className="p-2 rounded-lg bg-muted">
+                        <Cpu className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">ASIC Model</p>
@@ -621,11 +621,11 @@ export default function BitAxeDeviceDetails() {
                     </div>
                   </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-purple-500/10 to-transparent border-purple-500/20">
+                <Card>
                   <CardContent className="pt-4">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-purple-500/20">
-                        <Gauge className="h-5 w-5 text-purple-400" />
+                      <div className="p-2 rounded-lg bg-muted">
+                        <Gauge className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Frequency</p>
@@ -634,11 +634,11 @@ export default function BitAxeDeviceDetails() {
                     </div>
                   </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-orange-500/10 to-transparent border-orange-500/20">
+                <Card>
                   <CardContent className="pt-4">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-orange-500/20">
-                        <Thermometer className="h-5 w-5 text-orange-400" />
+                      <div className="p-2 rounded-lg bg-muted">
+                        <Thermometer className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">VR Temp</p>
@@ -647,11 +647,11 @@ export default function BitAxeDeviceDetails() {
                     </div>
                   </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-green-500/10 to-transparent border-green-500/20">
+                <Card>
                   <CardContent className="pt-4">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-green-500/20">
-                        <Zap className="h-5 w-5 text-green-400" />
+                      <div className="p-2 rounded-lg bg-muted">
+                        <Zap className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Max Power</p>
@@ -707,9 +707,9 @@ export default function BitAxeDeviceDetails() {
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t">
                       <span className="text-sm text-muted-foreground">Overheat Mode</span>
-                      <Badge variant={latest_system.overheat_mode ? 'destructive' : 'secondary'}>
+                      <StatusBadge status={latest_system.overheat_mode ? 'critical' : 'ok'}>
                         {latest_system.overheat_mode ? 'Active' : 'Normal'}
-                      </Badge>
+                      </StatusBadge>
                     </div>
                   </CardContent>
                 </Card>
@@ -741,7 +741,7 @@ export default function BitAxeDeviceDetails() {
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t">
                       <span className="text-sm text-muted-foreground">Auto Fan</span>
-                      <Badge variant={latest_system.auto_fan_speed ? 'default' : 'secondary'}>
+                      <Badge variant="neutral">
                         {latest_system.auto_fan_speed ? 'Enabled' : 'Manual'}
                       </Badge>
                     </div>
@@ -775,7 +775,7 @@ export default function BitAxeDeviceDetails() {
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t">
                       <span className="text-sm text-muted-foreground">Overclock</span>
-                      <Badge variant={latest_system.overclock_enabled ? 'default' : 'secondary'}>
+                      <Badge variant="neutral">
                         {latest_system.overclock_enabled ? 'Enabled' : 'Disabled'}
                       </Badge>
                     </div>
@@ -801,7 +801,7 @@ export default function BitAxeDeviceDetails() {
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Invert Screen</p>
-                        <Badge variant={latest_system.invert_screen ? 'default' : 'secondary'} className="mt-1">
+                        <Badge variant="neutral" className="mt-1">
                           {latest_system.invert_screen ? 'Yes' : 'No'}
                         </Badge>
                       </div>
@@ -823,11 +823,11 @@ export default function BitAxeDeviceDetails() {
             <>
               {/* Quick Network Stats */}
               <div className="grid gap-4 md:grid-cols-3">
-                <Card className="bg-gradient-to-br from-green-500/10 to-transparent border-green-500/20">
+                <Card>
                   <CardContent className="pt-4">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-green-500/20">
-                        <Wifi className="h-5 w-5 text-green-400" />
+                      <div className="p-2 rounded-lg bg-muted">
+                        <Wifi className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">WiFi Status</p>
@@ -836,11 +836,11 @@ export default function BitAxeDeviceDetails() {
                     </div>
                   </CardContent>
                 </Card>
-                <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-500/20">
+                <Card>
                   <CardContent className="pt-4">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-blue-500/20">
-                        <TrendingUp className="h-5 w-5 text-blue-400" />
+                      <div className="p-2 rounded-lg bg-muted">
+                        <TrendingUp className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Signal Strength</p>
@@ -849,11 +849,11 @@ export default function BitAxeDeviceDetails() {
                     </div>
                   </CardContent>
                 </Card>
-                <Card className={`bg-gradient-to-br ${latest_system.is_using_fallback ? 'from-red-500/10 border-red-500/20' : 'from-emerald-500/10 border-emerald-500/20'} to-transparent`}>
+                <Card>
                   <CardContent className="pt-4">
                     <div className="flex items-center gap-3">
-                      <div className={`p-2 rounded-lg ${latest_system.is_using_fallback ? 'bg-red-500/20' : 'bg-emerald-500/20'}`}>
-                        <Network className={`h-5 w-5 ${latest_system.is_using_fallback ? 'text-status-critical-fg' : 'text-status-online-fg'}`} />
+                      <div className="p-2 rounded-lg bg-muted">
+                        <Network className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Pool Status</p>
@@ -908,9 +908,9 @@ export default function BitAxeDeviceDetails() {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-muted-foreground">Using Fallback</span>
-                      <Badge variant={latest_system.is_using_fallback ? 'destructive' : 'secondary'}>
-                        {latest_system.is_using_fallback ? 'Yes' : 'No'}
-                      </Badge>
+                      {latest_system.is_using_fallback
+                        ? <StatusBadge status="warning">Yes</StatusBadge>
+                        : <Badge variant="neutral">No</Badge>}
                     </div>
                   </CardContent>
                 </Card>
@@ -924,7 +924,7 @@ export default function BitAxeDeviceDetails() {
           {latest_system && (
             <>
               {/* Performance Summary */}
-              <Card className="bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 border-primary/20">
+              <Card>
                 <CardContent className="py-6">
                   <div className="grid grid-cols-3 gap-6 text-center">
                     <div>
@@ -984,7 +984,7 @@ export default function BitAxeDeviceDetails() {
                     </div>
                     <div className="flex items-center justify-between pt-2">
                       <span className="text-sm text-muted-foreground">PSRAM Available</span>
-                      <Badge variant={latest_system.is_psram_available ? 'default' : 'secondary'}>
+                      <Badge variant="neutral">
                         {latest_system.is_psram_available ? 'Yes' : 'No'}
                       </Badge>
                     </div>

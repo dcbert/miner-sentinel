@@ -29,10 +29,10 @@ import { deviceDetailPath } from '@/lib/devices'
 import { cn } from '@/lib/utils'
 
 const KIND_META = {
-  offline: { icon: WifiOff, tone: 'text-red-500 bg-red-500/10 border-red-500/20' },
-  temperature: { icon: Thermometer, tone: 'text-orange-500 bg-orange-500/10 border-orange-500/20' },
-  thermal: { icon: Thermometer, tone: 'text-orange-500 bg-orange-500/10 border-orange-500/20' },
-  default: { icon: AlertTriangle, tone: 'text-amber-500 bg-amber-500/10 border-amber-500/20' },
+  offline: { icon: WifiOff, tone: 'text-status-critical-fg bg-status-critical/10 border-status-critical/20' },
+  temperature: { icon: Thermometer, tone: 'text-status-warning-fg bg-status-warning/10 border-status-warning/20' },
+  thermal: { icon: Thermometer, tone: 'text-status-warning-fg bg-status-warning/10 border-status-warning/20' },
+  default: { icon: AlertTriangle, tone: 'text-status-warning-fg bg-status-warning/10 border-status-warning/20' },
 }
 
 function kindMeta(kind) {
@@ -94,7 +94,7 @@ export default function AdvisorPanel() {
     return (
       <Card className="border-dashed border-border/70 bg-muted/20">
         <CardContent className="flex items-center gap-3 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-status-online/10 text-status-online-fg">
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
@@ -114,7 +114,7 @@ export default function AdvisorPanel() {
         <div className="flex items-start justify-between gap-2">
           <div>
             <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-              <Lightbulb className="h-4 w-4 text-amber-500 sm:h-5 sm:w-5" />
+              <Lightbulb className="h-4 w-4 text-muted-foreground sm:h-5 sm:w-5" />
               Advisor
             </CardTitle>
             <CardDescription className="mt-1">
