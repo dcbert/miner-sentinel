@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 import { getChartTimeAxisConfig } from '@/lib/timeRange'
 import ChartTooltip, { ChartLegend } from './ChartTooltip'
 import { MARKER_COLOR, METRIC_COLORS } from './chartColors'
-import { axisWidth, breakGaps, niceTicks } from './chartUtils'
+import { axisWidth, breakGaps, niceTicks, noWrap } from './chartUtils'
 
 const TICK = { fill: 'var(--muted-foreground)', fontSize: 12 }
 const SIDES = ['left', 'right']
@@ -70,7 +70,7 @@ export default function MetricChart({
       <ChartLegend items={specs} hasMarkers={markers.length > 0} />
       <div className="min-h-0 flex-1">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={rows} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+          <ComposedChart data={rows} margin={{ top: 12, right: 4, bottom: 8, left: 0 }}>
             <defs>
               {specs.filter((s) => s.type === 'area').map((s) => (
                 <linearGradient key={s.key} id={gradientId(s.key)} x1="0" y1="0" x2="0" y2="1">
@@ -96,7 +96,7 @@ export default function MetricChart({
                 orientation={a.side}
                 ticks={a.ticks}
                 domain={a.domain}
-                tickFormatter={(v) => a.format(v)}
+                tickFormatter={(v) => noWrap(a.format(v))}
                 width={a.width}
                 tick={TICK}
                 axisLine={false}

@@ -36,6 +36,6 @@ describe('MetricChart', () => {
     expect(left.length).toBeLessThanOrEqual(5)
     expect(right.length).toBeLessThanOrEqual(5)
     left.forEach((t) => expect(t).toMatch(/H\/s$/))
-    right.forEach((t) => expect(t).toMatch(/^\d+ °C$/))
+    right.forEach((t) => expect(t).toMatch(/^\d+\u00a0°C$/))
   })
 })
