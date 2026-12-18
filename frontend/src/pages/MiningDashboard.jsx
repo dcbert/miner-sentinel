@@ -17,7 +17,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import ChartFrame from '@/components/charts/ChartFrame'
 import MetricChart from '@/components/charts/MetricChart'
@@ -194,7 +194,19 @@ export default function MiningDashboard() {
   const [updatedAt, setUpdatedAt] = useState(null)
   const [mainTab, setMainTab] = useState('fleet')
   const [fleetSearch, setFleetSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all') // all | online | offline
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusParam = searchParams.get('status')
+  const statusFilter = ['online', 'offline'].includes(statusParam) ? statusParam : 'all'
+  const setStatusFilter = (key) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (key === 'all') next.delete('status')
+        else next.set('status', key)
+        return next
+      },
+      { replace: true },
+    )
   const [makeFilter, setMakeFilter] = useState('all')
   const [fleetView, setFleetView] = useState('cards') // cards | table
   const [poolHistoryPage, setPoolHistoryPage] = useState(0)
@@ -357,9 +369,10 @@ export default function MiningDashboard() {
         )
         return { device, miningStats, hardwareStats, online: isDeviceOnline(device) }
       })
-      .filter(({ device, online }) => {
-        if (statusFilter === 'online' && !online) return false
-        if (statusFilter === 'offline' && online) return false
+      .filter(({ device }) => {
+        const { isOffline, isDisabled } = getDeviceAvailability(device)
+        if (statusFilter === 'online' && (isOffline || isDisabled)) return false
+        if (statusFilter === 'offline' && !isOffline) return false
         if (makeFilter !== 'all' && (device.make || 'other') !== makeFilter) return false
         if (!q) return true
         const hay = `${device.device_name || ''} ${device.device_id || ''} ${device.ip_address || ''}`.toLowerCase()
