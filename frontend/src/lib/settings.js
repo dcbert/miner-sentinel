@@ -80,6 +80,7 @@ const TAB_FIELDS = {
     'energy_rate',
     'energy_currency',
     'show_revenue_stats',
+    'firmware_check_enabled',
   ],
   alerts: [
     'telegram_enabled',

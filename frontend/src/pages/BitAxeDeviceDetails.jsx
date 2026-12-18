@@ -23,6 +23,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import MetricChart from '@/components/charts/MetricChart'
 import { formatTempTick } from '@/components/charts/chartUtils'
 import DeviceControls from '@/components/devices/DeviceControls'
+import FirmwareStatus from '@/components/devices/FirmwareStatus'
 import MakeBadge, { makeIconPlateClass } from '@/components/devices/MakeBadge'
 import ErrorState from '@/components/feedback/ErrorState'
 import DataFreshness from '@/components/metrics/DataFreshness'
@@ -36,6 +37,7 @@ import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import api from '@/lib/api'
+import { firmwareKey, indexFirmware } from '@/lib/firmware'
 import { deviceStatusLabel, getDeviceAvailability, getDeviceStatus, makeLabel } from '@/lib/devices'
 import {
   formatDateTime,
@@ -86,6 +88,7 @@ export default function BitAxeDeviceDetails() {
   const navigate = useNavigate()
   const { range } = useTimeRange()
   const [deviceData, setDeviceData] = useState(null)
+  const [firmware, setFirmware] = useState(null)
   const [loading, setLoading] = useState(true)
   const [updatedAt, setUpdatedAt] = useState(null)
   const [rechecking, setRechecking] = useState(false)
@@ -104,6 +107,10 @@ export default function BitAxeDeviceDetails() {
       const params = toTimeRangeParams(range)
       const response = await api.get(`/api/devices/${make}/${deviceId}/details/`, { params })
       setDeviceData(response.data)
+      api
+        .get('/api/firmware/')
+        .then((res) => setFirmware(indexFirmware(res?.data)[firmwareKey(make, deviceId)] || null))
+        .catch(() => setFirmware(null))
       setUpdatedAt(new Date())
     } catch (error) {
       console.error('Error fetching device details:', error)
@@ -233,13 +240,8 @@ export default function BitAxeDeviceDetails() {
                 <span className="font-mono">{device.device_id}</span>
                 <span className="mx-1 sm:mx-2">·</span>
                 <span className="font-mono">{device.ip_address}</span>
-                {latest_system?.firmware_version && (
-                  <>
-                    <span className="mx-1 sm:mx-2">·</span>
-                    <span>fw {latest_system.firmware_version}</span>
-                  </>
-                )}
               </p>
+              <FirmwareStatus entry={firmware} />
               <div className="mt-1 flex flex-wrap items-center gap-3">
                 <p className="text-[10px] text-muted-foreground/80">
                   Charts: {range.label.toLowerCase()}

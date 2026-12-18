@@ -165,6 +165,24 @@ class DeviceSystemInfo(models.Model):
         return f"{self.device} System Info at {self.recorded_at}"
 
 
+class FirmwareRelease(models.Model):
+    """Latest upstream firmware release per family, cached by the data-service."""
+
+    family = models.CharField(max_length=32, unique=True)
+    latest_version = models.CharField(max_length=100, blank=True, null=True)
+    release_url = models.CharField(max_length=500, blank=True, null=True)
+    published_at = models.DateTimeField(blank=True, null=True)
+    checked_at = models.DateTimeField(blank=True, null=True)
+    last_success_at = models.DateTimeField(blank=True, null=True)
+    error = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'firmware_releases'
+
+    def __str__(self):
+        return f"{self.family}: {self.latest_version}"
+
+
 class AlertEvent(models.Model):
     """
     Persisted activity / alert journal (control audits + collector alerts).
@@ -616,6 +634,11 @@ class CollectorSettings(models.Model):
     alert_retention_days = models.IntegerField(
         default=0,
         help_text="Days to keep resolved AlertEvents (0 = forever; open alerts never pruned)",
+    )
+
+    firmware_check_enabled = models.BooleanField(
+        default=True,
+        help_text="Check GitHub for newer miner firmware (calls api.github.com every 12 hours)",
     )
 
     # Cost Analysis Settings

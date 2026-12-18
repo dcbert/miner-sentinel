@@ -33,6 +33,7 @@
       "auto_tune_enabled": false,
       "device_ip": "10.0.0.1",
       "hardware_version": "N_MM1v1_X1",
+      "lversion": "25021401_56abae7",
       "memory_usage_percent": 52.1697998046875,
       "storage_usage_percent": 0.0,
       "system_uptime_seconds": 519804,

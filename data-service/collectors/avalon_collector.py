@@ -626,6 +626,7 @@ class AvalonCollector:
 
         details = {
             'hardware_version': version_info.get('HWTYPE') if version_info else None,
+            'lversion': version_info.get('LVERSION') if version_info else None,
             'memory_usage_percent': self._parse_memory_usage_from_stats(stats_info),
             'storage_usage_percent': 0.0,
             'target_frequency': frequency_mhz,

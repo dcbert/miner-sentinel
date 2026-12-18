@@ -5,6 +5,12 @@ All notable changes to MinerSentinel are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Firmware update check** — the device page shows the installed firmware and whether a newer release exists (Bitaxe and NerdQAxe from GitHub, Avalon shows the installed version only). Mining shows an **Update** marker and Overview a "N firmware updates" chip. The check runs at most every 12 hours and can be turned off in Settings → Data & costs. New endpoint `GET /api/firmware/`.
+
 ## [1.2.1] - 2026-12-15
 
 Bug-fix release: Avalon Q support, Umbrel installs now use their own secret key, and a batch of fixes for ports, alerts, discovery and the Docker setup. Adds a documentation site.

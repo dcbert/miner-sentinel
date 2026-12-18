@@ -23,6 +23,7 @@ import ChartFrame from '@/components/charts/ChartFrame'
 import MetricChart from '@/components/charts/MetricChart'
 import AdvisorPanel from '@/components/devices/AdvisorPanel'
 import MakeBadge, { makeIconPlateClass } from '@/components/devices/MakeBadge';
+import { UpdateMarker } from '@/components/devices/FirmwareStatus'
 import EmptyState from '@/components/feedback/EmptyState'
 import SectionHeader from '@/components/layout/SectionHeader'
 import DataFreshness from '@/components/metrics/DataFreshness';
@@ -58,6 +59,7 @@ import {
   formatTemp,
   formatTimestamp,
 } from '@/lib/formatters';
+import { firmwareKey, indexFirmware } from '@/lib/firmware'
 import { useTimeRange } from '@/lib/TimeRangeContext';
 import { formatRangeWindow, toTimeRangeParams } from '@/lib/timeRange'
 import { cn } from '@/lib/utils'
@@ -72,7 +74,7 @@ const SHARES_SERIES = [
   { key: 'shares', name: 'Total shares', metric: 'shares', format: formatNumber, tickFormat: formatAxisShares },
 ]
 
-function DeviceCard({ device, miningStats, hardwareStats, deviceType, onClick }) {
+function DeviceCard({ device, miningStats, hardwareStats, deviceType, firmware, onClick }) {
   const status = getDeviceStatus(device)
   const temp = hardwareStats?.temperature_c
   const tempColor = tempStatusClass(temp)
@@ -117,6 +119,7 @@ function DeviceCard({ device, miningStats, hardwareStats, deviceType, onClick })
                   />
                 )}
                 <MakeBadge make={deviceType} className="hidden sm:inline-flex" />
+                <UpdateMarker entry={firmware} />
               </div>
             </div>
           </div>
@@ -211,6 +214,7 @@ export default function MiningDashboard() {
   const [fleetView, setFleetView] = useState('cards') // cards | table
   const [poolHistoryPage, setPoolHistoryPage] = useState(0)
   const [stratumCompare, setStratumCompare] = useState(null)
+  const [firmware, setFirmware] = useState({})
   const POOL_HISTORY_PAGE_SIZE = 25
 
   useEffect(() => {
@@ -226,7 +230,7 @@ export default function MiningDashboard() {
       setLoading(true)
       const rangeParams = toTimeRangeParams(range)
 
-      const [poolRes, latestRes, statsRes, devicesRes, miningRes, hardwareRes, stratumRes] = await Promise.all([
+      const [poolRes, latestRes, statsRes, devicesRes, miningRes, hardwareRes, stratumRes, firmwareRes] = await Promise.all([
         // Prefer trend endpoint scoped to range; fall back to paginated list
         api.get('/api/pool/hashrate_trend/', { params: rangeParams }).catch(() =>
           api.get('/api/pool/', { params: { ...rangeParams, limit: 20000 } }).catch(() => ({ data: [] })),
@@ -237,6 +241,7 @@ export default function MiningDashboard() {
         api.get('/api/mining/latest/').catch(() => ({ data: [] })),
         api.get('/api/hardware/latest/').catch(() => ({ data: [] })),
         api.get('/api/pool/stratum-compare/').catch(() => ({ data: null })),
+        api.get('/api/firmware/').catch(() => ({ data: null })),
       ])
 
       const poolData = Array.isArray(poolRes.data)
@@ -249,6 +254,7 @@ export default function MiningDashboard() {
       setDeviceMiningStats(Array.isArray(miningRes.data) ? miningRes.data : [])
       setDeviceHardwareStats(Array.isArray(hardwareRes.data) ? hardwareRes.data : [])
       setStratumCompare(stratumRes.data || null)
+      setFirmware(indexFirmware(firmwareRes?.data))
       setUpdatedAt(new Date())
     } catch (error) {
       console.error('Error fetching mining data:', error)
@@ -622,6 +628,7 @@ export default function MiningDashboard() {
                   miningStats={miningStats || { device_name: device.device_name }}
                   hardwareStats={hardwareStats || {}}
                   deviceType={device.make || 'bitaxe'}
+                  firmware={firmware[firmwareKey(device.make, device.device_id)]}
                   onClick={() => navigate(deviceDetailPath(device.make, device.device_id))}
                 />
               ))}
@@ -664,7 +671,12 @@ export default function MiningDashboard() {
                               }
                             }}
                           >
-                            <TableCell className="font-medium">{device.device_name}</TableCell>
+                            <TableCell className="font-medium">
+                              <span className="inline-flex flex-wrap items-center gap-2">
+                                {device.device_name}
+                                <UpdateMarker entry={firmware[firmwareKey(device.make, device.device_id)]} />
+                              </span>
+                            </TableCell>
                             <TableCell>
                               <MakeBadge make={device.make} />
                             </TableCell>

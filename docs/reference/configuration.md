@@ -16,6 +16,7 @@ Settings has six tabs: Devices, Pool, Alerts, Data & costs, Appearance and About
 | Show Revenue Statistics | on | |
 | Metrics retention (days) | 90 | 0–3650, 0 = keep forever |
 | Alert retention (days): resolved Activity entries | 0 (forever) | 0–3650 |
+| Check for firmware updates: asks api.github.com for the latest release every 12 hours | on | on or off, see [Firmware updates](../guide/dashboards#firmware-updates) |
 
 Changes apply on the next poll, or within 2 minutes.
 
