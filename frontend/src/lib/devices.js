@@ -116,3 +116,65 @@ export function legacyDevicePath(make, deviceId) {
   if (make === 'avalon') return `/avalon/device/${deviceId}`
   return `/bitaxe/device/${deviceId}`
 }
+
+export const DEVICE_FORM_FIELDS = ['make', 'device_id', 'device_name', 'ip_address']
+
+/** Lowercase, hyphen-separated ID derived from a device name. */
+export function slugifyDeviceId(name) {
+  return String(name || '')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+const IPV4_RE = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/
+const HOSTNAME_RE = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i
+
+export function isValidHost(value) {
+  const v = String(value || '').trim()
+  if (!v) return false
+  if (/^[\d.]+$/.test(v)) return IPV4_RE.test(v)
+  return HOSTNAME_RE.test(v)
+}
+
+/** Client-side check of the Add/Edit Device form; returns { field: message }. */
+export function validateDeviceForm(form) {
+  const errors = {}
+  if (!String(form.device_name || '').trim()) {
+    errors.device_name = 'Enter a device name.'
+  }
+  if (!String(form.device_id || '').trim()) {
+    errors.device_id = 'Enter a device ID (it is filled in from the name).'
+  }
+  if (!String(form.ip_address || '').trim()) {
+    errors.ip_address = 'Enter the IP address or hostname.'
+  } else if (!isValidHost(form.ip_address)) {
+    errors.ip_address = 'Enter a valid IPv4 address (for example 192.168.1.100) or hostname.'
+  }
+  return errors
+}
+
+/** Maps a DRF validation body ({ field: [msgs] }) to { field: message } for known form fields. */
+export function mapDeviceApiErrors(data) {
+  const errors = {}
+  if (!data || typeof data !== 'object') return errors
+  for (const field of DEVICE_FORM_FIELDS) {
+    const raw = data[field]
+    if (raw === undefined) continue
+    const msg = Array.isArray(raw) ? raw.join(' ') : String(raw)
+    errors[field] = msg === 'This field may not be blank.' || msg === 'This field is required.'
+      ? 'This field is required.'
+      : msg
+  }
+  return errors
+}
+
+/** Returns the errors object without the given fields. */
+export function clearFieldErrors(errors, fields) {
+  if (!fields.some((f) => f in errors)) return errors
+  const next = { ...errors }
+  for (const f of fields) delete next[f]
+  return next
+}

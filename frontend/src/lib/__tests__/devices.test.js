@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clearFieldErrors,
   deviceDetailPath,
   deviceStatusLabel,
   getDeviceStatus,
   isDeviceOnline,
   legacyDevicePath,
+  isValidHost,
   makeLabel,
+  mapDeviceApiErrors,
   ONLINE_MAX_AGE_MS,
+  slugifyDeviceId,
   unwrapList,
+  validateDeviceForm,
 } from '@/lib/devices'
 
 const freshIso = () => new Date().toISOString()
@@ -101,5 +106,65 @@ describe('unwrapList / paths / labels', () => {
     expect(legacyDevicePath('avalon', 'a')).toBe('/avalon/device/a')
     expect(makeLabel('bitaxe')).toBe('Bitaxe')
     expect(makeLabel('custom')).toBe('Custom')
+  })
+})
+
+describe('slugifyDeviceId', () => {
+  it('derives a lowercase hyphenated id', () => {
+    expect(slugifyDeviceId('Living Room Miner')).toBe('living-room-miner')
+    expect(slugifyDeviceId('  Café #2 / Attic ')).toBe('cafe-2-attic')
+    expect(slugifyDeviceId('')).toBe('')
+  })
+})
+
+describe('validateDeviceForm', () => {
+  it('flags empty required fields', () => {
+    expect(validateDeviceForm({ device_id: '', device_name: ' ', ip_address: '' })).toEqual({
+      device_name: expect.any(String),
+      device_id: expect.any(String),
+      ip_address: expect.any(String),
+    })
+  })
+
+  it('checks the host format', () => {
+    const base = { device_id: 'a', device_name: 'A' }
+    expect(validateDeviceForm({ ...base, ip_address: '192.168.1.100' })).toEqual({})
+    expect(validateDeviceForm({ ...base, ip_address: 'miner.local' })).toEqual({})
+    expect(validateDeviceForm({ ...base, ip_address: '192.168.1.300' }).ip_address).toBeTruthy()
+    expect(validateDeviceForm({ ...base, ip_address: '192.168.1' }).ip_address).toBeTruthy()
+    expect(isValidHost('not a host')).toBe(false)
+  })
+})
+
+describe('mapDeviceApiErrors', () => {
+  it('maps field errors and names blank fields', () => {
+    expect(
+      mapDeviceApiErrors({
+        device_id: ['This field may not be blank.'],
+        ip_address: ['Enter a valid IPv4 or IPv6 address.', 'Other.'],
+        unknown: ['x'],
+      }),
+    ).toEqual({
+      device_id: 'This field is required.',
+      ip_address: 'Enter a valid IPv4 or IPv6 address. Other.',
+    })
+  })
+
+  it('returns nothing for non-field bodies', () => {
+    expect(mapDeviceApiErrors({ detail: 'nope' })).toEqual({})
+    expect(mapDeviceApiErrors(null)).toEqual({})
+  })
+})
+
+describe('clearFieldErrors', () => {
+  it('removes only the given fields', () => {
+    const errors = { device_name: 'a', device_id: 'b', ip_address: 'c' }
+    expect(clearFieldErrors(errors, ['device_name', 'device_id'])).toEqual({ ip_address: 'c' })
+    expect(errors.device_name).toBe('a')
+  })
+
+  it('returns the same object when nothing changes', () => {
+    const errors = { ip_address: 'c' }
+    expect(clearFieldErrors(errors, ['device_name'])).toBe(errors)
   })
 })

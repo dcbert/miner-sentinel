@@ -6,13 +6,15 @@ import { toast } from '@/components/ui/toaster'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Eye, EyeOff, Loader2, Lock, User } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export default function LoginPage({ onLogin }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [loginError, setLoginError] = useState('')
+  const passwordRef = useRef(null)
 
   useEffect(() => {
     const fetchCsrfToken = async () => {
@@ -27,6 +29,12 @@ export default function LoginPage({ onLogin }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (!username || !password) {
+      setLoginError('Enter your username and password.')
+      ;(username ? passwordRef.current : document.getElementById('username'))?.focus()
+      return
+    }
+    setLoginError('')
     setIsLoading(true)
 
     try {
@@ -42,14 +50,12 @@ export default function LoginPage({ onLogin }) {
         })
       }
     } catch (error) {
-      toast({
-        title: 'Sign-in failed',
-        description:
-          error.response?.data?.error ||
+      setLoginError(
+        error.response?.data?.error ||
           error.response?.data?.detail ||
           'Invalid username or password',
-        variant: 'destructive',
-      })
+      )
+      passwordRef.current?.focus()
     } finally {
       setIsLoading(false)
     }
@@ -123,8 +129,7 @@ export default function LoginPage({ onLogin }) {
                       onChange={(e) => setUsername(e.target.value)}
                       className="pl-9"
                       placeholder="Username"
-                      required
-                      disabled={isLoading}
+                      readOnly={isLoading}
                     />
                   </div>
                 </div>
@@ -143,11 +148,13 @@ export default function LoginPage({ onLogin }) {
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
                       value={password}
+                      ref={passwordRef}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="pl-9 pr-10"
+                      className={cn('pl-9 pr-10', loginError && 'border-destructive')}
                       placeholder="Password"
-                      required
-                      disabled={isLoading}
+                      aria-invalid={!!loginError}
+                      aria-describedby={loginError ? 'login-error' : undefined}
+                      readOnly={isLoading}
                     />
                     <button
                       type="button"
@@ -167,12 +174,17 @@ export default function LoginPage({ onLogin }) {
                       )}
                     </button>
                   </div>
+                  {loginError && (
+                    <p id="login-error" role="alert" className="text-sm text-red-700 dark:text-red-400">
+                      {loginError}
+                    </p>
+                  )}
                 </div>
 
                 <Button
                   type="submit"
                   className="w-full"
-                  disabled={isLoading || !username || !password}
+                  disabled={isLoading}
                 >
                   {isLoading ? (
                     <>
