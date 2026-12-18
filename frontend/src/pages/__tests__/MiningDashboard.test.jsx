@@ -111,11 +111,11 @@ function buildMock(overrides = {}) {
   }
 }
 
-function renderWithProviders(ui, overrides = {}) {
+function renderWithProviders(ui, overrides = {}, entry = '/') {
   localStorage.setItem('sessionToken', 'test-token-123')
   api.get.mockImplementation(buildMock(overrides))
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <ThemeProvider defaultTheme="dark" storageKey="test-theme">
         <AuthProvider>
           <TimeRangeProvider>{ui}</TimeRangeProvider>
@@ -228,5 +228,33 @@ describe('MiningDashboard (smoke with API mocks)', () => {
     expect(screen.getByText('connection refused')).toBeInTheDocument()
     expect(screen.getByText('Disabled')).toBeInTheDocument()
     expect(screen.queryByText('6.50 TH/s')).not.toBeInTheDocument()
+  })
+
+  it('filters the fleet from ?status=offline in the URL', async () => {
+    const devices = [
+      mockDevices[0],
+      { ...mockDevices[1], last_seen_at: new Date(Date.now() - 3 * 3600_000).toISOString(), error_message: 'connection refused' },
+      { ...mockDevices[0], id: 3, device_id: 'bitaxe-003', device_name: 'Bitaxe-3', is_active: false },
+    ]
+    renderWithProviders(<MiningDashboard />, { devices }, '/mining?status=offline')
+
+    expect(await screen.findByText('connection refused')).toBeInTheDocument()
+    expect(screen.queryByText('Bitaxe-1')).not.toBeInTheDocument()
+    expect(screen.queryByText('Bitaxe-3')).not.toBeInTheDocument()
+  })
+
+  it('keeps stale devices under Online and disabled devices only under All', async () => {
+    const devices = [
+      { ...mockDevices[0], last_seen_at: new Date(Date.now() - 30 * 60_000).toISOString() },
+      { ...mockDevices[1], is_active: false },
+    ]
+    const { unmount } = renderWithProviders(<MiningDashboard />, { devices }, '/mining?status=online')
+    expect(await screen.findByText('Bitaxe-1')).toBeInTheDocument()
+    expect(screen.queryByText('Avalon-1')).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<MiningDashboard />, { devices }, '/mining')
+    expect(await screen.findByText('Avalon-1')).toBeInTheDocument()
+    expect(screen.getByText('Bitaxe-1')).toBeInTheDocument()
   })
 })

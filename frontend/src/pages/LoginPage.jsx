@@ -2,7 +2,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { toast } from '@/components/ui/toaster'
 import api from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Eye, EyeOff, Loader2, Lock, User } from 'lucide-react'
@@ -40,10 +39,6 @@ export default function LoginPage({ onLogin }) {
     try {
       const response = await api.post('/api/auth/login/', { username, password })
       if (response.data.success) {
-        toast({
-          title: 'Signed in',
-          description: 'Welcome back to MinerSentinel',
-        })
         onLogin({
           token: response.data.token || 'session-active',
           user: response.data.user,

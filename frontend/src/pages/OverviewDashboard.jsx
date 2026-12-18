@@ -8,7 +8,8 @@ import {
   MiningPerformanceChart,
   getBestShare,
 } from '@/components/dashboard'
-import { formatEfficiency, formatEnergy, formatHashrate, formatPercent, formatPower, formatShares, formatTemp } from '@/lib/formatters'
+import FleetStatusStrip, { getFleetState } from '@/components/dashboard/FleetStatusStrip'
+import { formatEfficiency, formatEnergy, formatHashrate, formatPercent, formatPower, formatRelativeTime, formatShares, formatTemp } from '@/lib/formatters'
 import MakeBadge from '@/components/devices/MakeBadge'
 import EmptyState from '@/components/feedback/EmptyState'
 import ErrorState from '@/components/feedback/ErrorState'
@@ -147,6 +148,8 @@ export default function OverviewDashboard() {
     )
   }
 
+  const latestHighlight = recentHighlights[0]
+
   const mining = analytics.mining || {}
   const hardware = analytics.hardware || {}
   const pool = analytics.pool || {}
@@ -208,14 +211,8 @@ export default function OverviewDashboard() {
 
   // Disabled devices are not polled, so they say nothing about fleet health
   const enabledCount = overview.enabled_devices ?? totalDevices
-  const fleetStatus =
-    enabledCount === 0
-      ? 'unknown'
-      : onlineDevices === 0
-        ? 'offline'
-        : offlineCount > 0
-          ? 'warning'
-          : 'online'
+  const fleetState = getFleetState({ enabledCount, offlineCount, openCount, criticalCount })
+  const fleetStatus = { unknown: 'unknown', critical: 'offline', warning: 'warning', online: 'online' }[fleetState]
 
   const acceptanceTrend =
     acceptanceRate > 99
@@ -246,25 +243,29 @@ export default function OverviewDashboard() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Toolbar — chrome already shows page title */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Live metrics now · charts & period stats for{' '}
-            <span className="font-medium text-foreground/80">{range.label.toLowerCase()}</span>
-          </p>
-          <p className="mt-0.5 hidden text-[10px] text-muted-foreground/80 sm:block">
-            {formatRangeWindow(range)}
-          </p>
-        </div>
+      <FleetStatusStrip
+        state={fleetState}
+        onlineCount={onlineDevices}
+        enabledCount={enabledCount}
+        offlineCount={offlineCount}
+        openCount={openCount}
+        criticalCount={criticalCount}
+        hashrateGhs={totalHashrate}
+        powerWatts={totalPower}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] text-muted-foreground">
+          {range.label} · {formatRangeWindow(range)}
+        </p>
         <DataFreshness updatedAt={updatedAt} live />
       </div>
 
       {/* Issues needing attention */}
-      {(openCount > 0 || offlineCount > 0 || (collectorHealth && collectorHealth.reachable === false)) && (
+      {(openCount > 0 || (collectorHealth && collectorHealth.reachable === false)) && (
         <div
           className={`rounded-xl border px-4 py-3 ${
-            criticalCount > 0 || offlineCount > 0
+            criticalCount > 0
               ? 'border-status-critical/30 bg-status-critical/5'
               : 'border-status-warning/30 bg-status-warning/5'
           }`}
@@ -273,7 +274,7 @@ export default function OverviewDashboard() {
             <div className="flex gap-3">
               <AlertTriangle
                 className={`mt-0.5 h-5 w-5 shrink-0 ${
-                  criticalCount > 0 || offlineCount > 0 ? 'text-status-critical-fg' : 'text-status-warning-fg'
+                  criticalCount > 0 ? 'text-status-critical-fg' : 'text-status-warning-fg'
                 }`}
               />
               <div className="space-y-1">
@@ -282,9 +283,7 @@ export default function OverviewDashboard() {
                     ? `${criticalCount} critical · ${openCount} needing attention`
                     : openCount > 0
                       ? `${openCount} issue${openCount === 1 ? '' : 's'} needing attention`
-                      : offlineCount > 0
-                        ? `${offlineCount} device${offlineCount === 1 ? '' : 's'} offline`
-                        : 'Collector unreachable'}
+                      : 'Collector unreachable'}
                 </p>
                 {collectorHealth && collectorHealth.reachable === false && (
                   <p className="text-xs text-muted-foreground">
@@ -298,7 +297,7 @@ export default function OverviewDashboard() {
                   </p>
                 )}
                 <ul className="space-y-1">
-                  {sortBySeverity(openAlerts).slice(0, 5).map((ev) => {
+                  {sortBySeverity(openAlerts).slice(0, 3).map((ev) => {
                     const meta = getEventMeta(ev.event_type)
                     const styles = getToneStyles(severityTone(ev.severity, ev.event_type))
                     return (
@@ -332,39 +331,7 @@ export default function OverviewDashboard() {
                 <Bell className="mr-1.5 h-3.5 w-3.5" />
                 Activity
               </Button>
-              {offlineCount > 0 && (
-                <Button size="sm" variant="outline" onClick={() => navigate('/mining')}>
-                  View devices
-                </Button>
-              )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Recent highlights (records / recoveries) — never framed as problems */}
-      {recentHighlights.length > 0 && (
-        <div className="rounded-xl border border-status-online/25 bg-status-online/5 px-4 py-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex gap-3">
-              <Award className="mt-0.5 h-5 w-5 shrink-0 text-status-online-fg" />
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-status-online-fg">
-                  Recent highlight{recentHighlights.length === 1 ? '' : 's'}
-                </p>
-                <ul className="space-y-1">
-                  {recentHighlights.map((ev) => (
-                    <li key={ev.id} className="text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground/85">{ev.message}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <Button size="sm" variant="outline" onClick={() => navigate('/activity')}>
-              <Award className="mr-1.5 h-3.5 w-3.5" />
-              Highlights
-            </Button>
           </div>
         </div>
       )}
@@ -468,6 +435,19 @@ export default function OverviewDashboard() {
         </Card>
       </div>
 
+      {latestHighlight && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <Award className="h-3.5 w-3.5 text-status-online-fg" aria-hidden />
+          <span className="font-medium text-foreground/85">{latestHighlight.message}</span>
+          {formatRelativeTime(latestHighlight.created_at) && (
+            <span>· {formatRelativeTime(latestHighlight.created_at)}</span>
+          )}
+          <Link to="/activity" className="text-foreground underline-offset-2 hover:underline">
+            Highlights
+          </Link>
+        </p>
+      )}
+
       {/* Secondary strip — three equal cards for fleet / health / pool */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
         <Card
@@ -547,7 +527,7 @@ export default function OverviewDashboard() {
               decimals={0}
             />
             <HealthBar
-              label="Period consistency"
+              label={`Hashrate stability (${range.shortLabel})`}
               value={stabilityScore}
               max={100}
               unit="%"
@@ -556,9 +536,7 @@ export default function OverviewDashboard() {
               icon={Activity}
               decimals={0}
             />
-            <p className="text-[11px] leading-snug text-muted-foreground">
-              Consistency scores how steady fleet hashrate was over {range.label.toLowerCase()} (not live health).
-            </p>
+            <p className="text-[11px] leading-snug text-muted-foreground">How steady fleet hashrate was, not live health.</p>
           </CardContent>
         </Card>
 
@@ -610,7 +588,7 @@ export default function OverviewDashboard() {
       </div>
 
       {/* Period micro-stats — full width footer row */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Card className="p-3 sm:p-4">
           <p className="mb-1 text-[10px] text-muted-foreground sm:text-xs">Shares/Hour</p>
           <p className="text-lg font-bold tabular-metrics sm:text-xl">
@@ -627,12 +605,6 @@ export default function OverviewDashboard() {
           <p className="mb-1 text-[10px] text-muted-foreground sm:text-xs">Avg Temp</p>
           <p className="text-lg font-bold tabular-metrics sm:text-xl">
             {formatTemp(hardware.period?.avg_temperature_c, 1)}
-          </p>
-        </Card>
-        <Card className="p-3 sm:p-4">
-          <p className="mb-1 text-[10px] text-muted-foreground sm:text-xs">Efficiency</p>
-          <p className="text-lg font-bold tabular-metrics sm:text-xl">
-            {formatEfficiency(efficiency)}
           </p>
         </Card>
       </div>

@@ -3,7 +3,7 @@ import api from '@/lib/api'
 import { AuthProvider } from '@/lib/AuthContext'
 import { TimeRangeProvider } from '@/lib/TimeRangeContext'
 import { TIME_RANGE_STORAGE_KEY } from '@/lib/timeRange'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -68,7 +68,7 @@ const mockAnalytics = {
   },
 }
 
-function renderWithProviders(ui) {
+function renderWithProviders(ui, { analytics = mockAnalytics, activity = {} } = {}) {
   localStorage.setItem('sessionToken', 'test-token-123')
 
   const getMock = api.get
@@ -77,11 +77,11 @@ function renderWithProviders(ui) {
       return Promise.resolve({ data: { authenticated: true, user: { id: 1, username: 'test' } } })
     }
     if (url.includes('/api/overview/analytics/')) {
-      return Promise.resolve({ data: mockAnalytics })
+      return Promise.resolve({ data: analytics })
     }
     if (url.includes('/api/activity/')) {
       return Promise.resolve({
-        data: { results: [], open_count: 0, critical_open_count: 0 },
+        data: { results: [], open_count: 0, critical_open_count: 0, ...activity },
       })
     }
     if (url.includes('/api/settings/collector/status/')) {
@@ -123,8 +123,7 @@ describe('OverviewDashboard (smoke + global time range)', () => {
   it('renders metrics and loads analytics without local PeriodSelector', async () => {
     renderWithProviders(<OverviewDashboard />)
 
-    // Page chrome title lives in Layout; Overview content starts with range caption
-    expect(await screen.findByText(/Live metrics now/i)).toBeInTheDocument()
+    expect(await screen.findByText('2 of 2 online')).toBeInTheDocument()
     // Default global range is last 24 hours
     expect(screen.queryAllByText(/last 24 hours/i).length).toBeGreaterThan(0)
 
@@ -137,6 +136,43 @@ describe('OverviewDashboard (smoke + global time range)', () => {
     expect(screen.getByText(/Updated/i)).toBeInTheDocument()
   })
 
+  it('says everything is fine when all enabled devices are online and no alerts are open', async () => {
+    renderWithProviders(<OverviewDashboard />)
+
+    const strip = await screen.findByRole('region', { name: 'Fleet status' })
+    expect(within(strip).getByText('2 of 2 online')).toHaveClass('text-status-online-fg')
+    expect(within(strip).getByText('All systems normal')).toBeInTheDocument()
+    expect(within(strip).queryByText(/offline$/)).not.toBeInTheDocument()
+    expect(within(strip).queryByText(/alerts?$/)).not.toBeInTheDocument()
+    expect(within(strip).getByText('1.23 TH/s')).toBeInTheDocument()
+    expect(within(strip).getByText('850 W')).toBeInTheDocument()
+  })
+
+  it('shows offline and alert chips that link to their lists', async () => {
+    renderWithProviders(<OverviewDashboard />, {
+      analytics: {
+        ...mockAnalytics,
+        overview: { ...mockAnalytics.overview, enabled_devices: 3, online_devices: 2, offline_devices: 1 },
+      },
+      activity: { open_count: 3, critical_open_count: 0 },
+    })
+
+    const strip = await screen.findByRole('region', { name: 'Fleet status' })
+    expect(within(strip).getByText('2 of 3 online')).not.toHaveClass('text-status-online-fg')
+    expect(within(strip).getByText('1 offline').closest('a')).toHaveAttribute('href', '/mining?status=offline')
+    const alerts = within(strip).getByText('3 alerts').closest('a')
+    expect(alerts).toHaveAttribute('href', '/activity')
+    expect(alerts).toHaveClass('text-status-warning-fg')
+    expect(within(strip).queryByText('All systems normal')).not.toBeInTheDocument()
+  })
+
+  it('marks alerts critical when any open alert is critical', async () => {
+    renderWithProviders(<OverviewDashboard />, { activity: { open_count: 2, critical_open_count: 1 } })
+
+    const strip = await screen.findByRole('region', { name: 'Fleet status' })
+    expect(within(strip).getByText('2 alerts').closest('a')).toHaveClass('text-status-critical-fg')
+  })
+
   it('refetches analytics when stored time range is 7d', async () => {
     localStorage.setItem(
       TIME_RANGE_STORAGE_KEY,
@@ -144,7 +180,7 @@ describe('OverviewDashboard (smoke + global time range)', () => {
     )
     renderWithProviders(<OverviewDashboard />)
 
-    await screen.findByText(/Live metrics now/i)
+    await screen.findByText('2 of 2 online')
 
     await waitFor(() => {
       const calls = api.get.mock.calls.filter(([url]) => url.includes('/api/overview/analytics/'))
