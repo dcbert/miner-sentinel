@@ -6,12 +6,12 @@
 |---|---|
 | A miner is always offline | From the MinerSentinel machine, can you reach it? AxeOS: open `http://<miner-ip>` in a browser. Avalon: TCP port 4028 must be reachable. Check the IP and port in **Settings → Devices**. |
 | Hashrate shows, but temperature, power or fan show 0 | MinerSentinel did not find those values in the miner's reply. This usually means a model or firmware whose reply looks different. [Capture the raw output](#capture-the-raw-output-of-a-miner) and open an issue. |
-| Overview is empty | Wait for a poll, or click **Settings → Data Collector → Trigger Manual Poll**. Check the collector status there. |
+| Overview is empty | Wait for a poll, or click **Settings → Data & costs → Trigger Manual Poll**. Check the collector status there. |
 | An alert came in chat but is not in the app | Open **Activity → All**. |
 | Controls are greyed out | The miner must be online (seen recently). |
 | No frequency or voltage controls on an Avalon | Expected: they are not reliable on home Avalon miners. Use work mode and fan. |
 | Collector shows Unreachable | Docker: `docker compose ps` and `docker compose logs data-service`. |
-| Pool numbers look wrong | Check the pool type and address in **Settings → Data Collector**, and **Mining → Pool** for the stratum comparison. |
+| Pool numbers look wrong | Check the pool type and address in **Settings → Pool**, and **Mining → Pool** for the stratum comparison. |
 
 ## Capture the raw output of a miner
 

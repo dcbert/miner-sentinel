@@ -21,6 +21,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import NotificationsSettings from '@/components/settings/NotificationsSettings'
+import SaveBar from '@/components/settings/SaveBar'
 import { useTheme } from '@/components/theme-provider'
 import { toast } from '@/components/ui/toaster'
 import api from '@/lib/api';
@@ -37,6 +38,12 @@ import {
   validateDeviceForm,
 } from '@/lib/devices'
 import { formatRelativeTime, formatTime, formatTimestamp } from '@/lib/formatters'
+import {
+  isTabDirty,
+  resolveSettingsTab,
+  SETTINGS_TABS,
+  tabFieldsOf,
+} from '@/lib/settings'
 import {
   BTC_DONATE_ADDRESS,
   GITHUB_ISSUES_URL,
@@ -69,9 +76,9 @@ import {
   Download,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
-const SETTINGS_TABS = ['devices', 'collector', 'notifications', 'appearance', 'about']
+const deviceHref = (device) => `/devices/${device.make}/${encodeURIComponent(device.device_id)}`
 
 function FieldError({ id, message }) {
   if (!message) return null
@@ -80,6 +87,15 @@ function FieldError({ id, message }) {
       {message}
     </p>
   )
+}
+
+const TAB_ICONS = {
+  devices: Cpu,
+  pool: Server,
+  alerts: Bell,
+  data: DollarSign,
+  appearance: Sun,
+  about: Info,
 }
 
 export default function SettingsPage() {
@@ -154,12 +170,10 @@ export default function SettingsPage() {
   })
   const [collectorStatus, setCollectorStatus] = useState(null)
   const [savingSettings, setSavingSettings] = useState(false)
-  const [collectorDirty, setCollectorDirty] = useState(false)
+  const [savedSettings, setSavedSettings] = useState(null)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [settingsTab, setSettingsTabState] = useState(() => {
-    const tab = searchParams.get('tab')
-    return SETTINGS_TABS.includes(tab) ? tab : 'devices'
-  })
+  const settingsTab = resolveSettingsTab(searchParams.get('tab'))
+  const tabDirty = isTabDirty(settingsTab, collectorSettings, savedSettings)
   const [pendingTab, setPendingTab] = useState(null)
   const { theme, setTheme } = useTheme()
 
@@ -186,8 +200,7 @@ export default function SettingsPage() {
       setDevices(unwrapList(devicesRes.data))
 
       if (collectorRes.data) {
-        setCollectorDirty(false)
-        setCollectorSettings({
+        const loaded = {
           polling_interval_minutes: collectorRes.data.polling_interval_minutes || 2,
           device_check_interval_minutes: collectorRes.data.device_check_interval_minutes || 5,
           pool_type: collectorRes.data.pool_type || 'ckpool',
@@ -227,7 +240,9 @@ export default function SettingsPage() {
           energy_rate: collectorRes.data.energy_rate || 0.12,
           energy_currency: collectorRes.data.energy_currency || 'USD',
           show_revenue_stats: collectorRes.data.show_revenue_stats !== undefined ? collectorRes.data.show_revenue_stats : true,
-        })
+        }
+        setCollectorSettings(loaded)
+        setSavedSettings(loaded)
       }
       setCollectorStatus(statusRes?.data || null)
     } catch (err) {
@@ -238,18 +253,18 @@ export default function SettingsPage() {
     }
   }
 
-  const updateCollectorSettings = (next) => {
-    setCollectorSettings(next)
-    setCollectorDirty(true)
-  }
+  const updateCollectorSettings = setCollectorSettings
 
   const setSettingsTab = (next) => {
-    setSettingsTabState(next)
     setSearchParams({ tab: next }, { replace: true })
   }
 
+  const discardTabChanges = () => {
+    setCollectorSettings((prev) => ({ ...prev, ...tabFieldsOf(settingsTab, savedSettings) }))
+  }
+
   const requestTabChange = (next) => {
-    if (collectorDirty && (settingsTab === 'collector' || settingsTab === 'notifications') && next !== settingsTab) {
+    if (tabDirty && next !== settingsTab) {
       setPendingTab(next)
       return
     }
@@ -451,7 +466,6 @@ export default function SettingsPage() {
 
       const res = await api.post('/api/settings/collector/', payload)
       setSuccess(res.data?.message || 'Settings saved successfully')
-      setCollectorDirty(false)
       // Refresh so notification_rules merges + configured flags update
       await fetchData()
       setTimeout(() => setSuccess(null), 3000)
@@ -509,7 +523,12 @@ export default function SettingsPage() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium truncate">{device.device_name}</p>
+                  <Link
+                    to={deviceHref(device)}
+                    className="block truncate font-medium hover:underline"
+                  >
+                    {device.device_name}
+                  </Link>
                   <p className="mt-0.5 font-mono text-xs text-muted-foreground truncate">
                     {device.device_id} · {device.ip_address}
                   </p>
@@ -528,6 +547,7 @@ export default function SettingsPage() {
                   size="icon"
                   className="h-9 w-9"
                   onClick={() => openEditDialog(device)}
+                  title="Edit device"
                   aria-label={`Edit ${device.device_name}`}
                 >
                   <Edit className="h-4 w-4" />
@@ -537,6 +557,7 @@ export default function SettingsPage() {
                   size="icon"
                   className="h-9 w-9 text-status-critical-fg hover:text-status-critical-fg"
                   onClick={() => openDeleteDialog(device)}
+                  title="Delete device"
                   aria-label={`Delete ${device.device_name}`}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -563,7 +584,11 @@ export default function SettingsPage() {
             <TableBody>
               {rows.map((device) => (
                 <TableRow key={`${device.make}-${device.device_id}`}>
-                  <TableCell className="font-medium">{device.device_name}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link to={deviceHref(device)} className="hover:underline">
+                      {device.device_name}
+                    </Link>
+                  </TableCell>
                   <TableCell>
                     <MakeBadge make={device.make} />
                   </TableCell>
@@ -580,6 +605,7 @@ export default function SettingsPage() {
                         size="icon"
                         className="h-9 w-9"
                         onClick={() => openEditDialog(device)}
+                        title="Edit device"
                         aria-label={`Edit ${device.device_name}`}
                       >
                         <Edit className="h-4 w-4" />
@@ -589,6 +615,7 @@ export default function SettingsPage() {
                         size="icon"
                         className="h-9 w-9 text-status-critical-fg hover:text-status-critical-fg"
                         onClick={() => openDeleteDialog(device)}
+                        title="Delete device"
                         aria-label={`Delete ${device.device_name}`}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -619,13 +646,10 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-4 overflow-hidden sm:space-y-6">
+    <div className="space-y-4 overflow-x-clip sm:space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <p className="text-xs text-muted-foreground sm:text-sm">
-          Devices, collector, pool, notifications, and appearance
-          {collectorDirty && (
-            <span className="ml-2 font-medium text-status-warning-fg">· Unsaved changes</span>
-          )}
+          Devices, pool, alerts, data and costs, and appearance
         </p>
         <Button variant="outline" onClick={fetchData} className="w-full sm:w-auto">
           <RefreshCw className="mr-2 h-4 w-4" />
@@ -648,27 +672,27 @@ export default function SettingsPage() {
       )}
 
       <Tabs value={settingsTab} onValueChange={requestTabChange} className="space-y-6">
-        <TabsList className="flex h-auto w-full flex-nowrap justify-start gap-0.5 overflow-x-auto sm:w-auto">
-          <TabsTrigger value="devices">
-            <Cpu className="h-4 w-4 mr-2" />
-            Devices
-          </TabsTrigger>
-          <TabsTrigger value="collector">
-            <Server className="h-4 w-4 mr-2" />
-            Data Collector
-          </TabsTrigger>
-          <TabsTrigger value="notifications">
-            <Bell className="h-4 w-4 mr-2" />
-            Notifications
-          </TabsTrigger>
-          <TabsTrigger value="appearance">
-            <Sun className="h-4 w-4 mr-2" />
-            Appearance
-          </TabsTrigger>
-          <TabsTrigger value="about">
-            <Info className="h-4 w-4 mr-2" />
-            About
-          </TabsTrigger>
+        <div className="sm:hidden">
+          <Select
+            aria-label="Settings section"
+            value={settingsTab}
+            onValueChange={requestTabChange}
+          >
+            {SETTINGS_TABS.map((t) => (
+              <SelectOption key={t.value} value={t.value}>{t.label}</SelectOption>
+            ))}
+          </Select>
+        </div>
+        <TabsList className="hidden h-auto w-auto flex-nowrap justify-start gap-0.5 sm:inline-flex">
+          {SETTINGS_TABS.map((t) => {
+            const Icon = TAB_ICONS[t.value]
+            return (
+              <TabsTrigger key={t.value} value={t.value}>
+                <Icon className="h-4 w-4 mr-2" />
+                {t.label}
+              </TabsTrigger>
+            )
+          })}
         </TabsList>
 
         {/* Devices Tab */}
@@ -685,7 +709,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <CardHeader className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
               <div>
                 <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
                   <Cpu className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -695,7 +719,7 @@ export default function SettingsPage() {
                   All miner makes in one registry ({devices.length} device{devices.length !== 1 ? 's' : ''})
                 </CardDescription>
               </div>
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap xl:w-auto xl:justify-end">
                 <Button variant="outline" onClick={handleExportInventory} className="w-full sm:w-auto">
                   <Download className="h-4 w-4 mr-2" />
                   Export CSV
@@ -762,106 +786,18 @@ export default function SettingsPage() {
           )}
         </TabsContent>
 
-        {/* Data Collector Tab */}
-        <TabsContent value="collector" className="space-y-6">
+        {/* Pool Tab */}
+        <TabsContent value="pool" className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Server className="h-5 w-5" />
-                Data Collector Status
+                Mining pool
               </CardTitle>
-              <CardDescription>
-                Monitor and configure the data collection service
-              </CardDescription>
+              <CardDescription>Where pool statistics are collected from</CardDescription>
             </CardHeader>
             <CardContent className="max-w-2xl space-y-4 overflow-x-auto sm:space-y-6">
-              {/* Status badges */}
-              <div className="flex flex-col sm:flex-row flex-wrap gap-2 sm:gap-4 min-w-0 max-w-full">
-                <div className="flex items-center gap-2">
-                  {collectorStatus?.reachable === false ? (
-                    <StatusBadge status="critical">Unreachable</StatusBadge>
-                  ) : collectorStatus?.status === 'degraded' ? (
-                    <StatusBadge status="warning">Degraded</StatusBadge>
-                  ) : collectorStatus?.reachable || collectorStatus?.status === 'healthy' || collectorStatus?.status === 'starting' ? (
-                    <StatusBadge status="ok">{collectorStatus?.status === 'starting' ? 'Starting' : 'Healthy'}</StatusBadge>
-                  ) : (
-                    <Badge variant="outline" className="text-muted-foreground">
-                      Status unknown
-                    </Badge>
-                  )}
-                </div>
-                {collectorStatus?.next_run && (
-                  <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
-                    <Clock className="w-4 h-4" />
-                    Next run: {formatTime(collectorStatus.next_run)}
-                  </div>
-                )}
-                {collectorStatus?.last_success_at && (
-                  <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
-                    Last success: {formatRelativeTime(collectorStatus.last_success_at)}
-                  </div>
-                )}
-                {collectorStatus?.last_error && (
-                  <div className="w-full text-xs text-status-warning-fg break-words">
-                    Last error: {collectorStatus.last_error}
-                  </div>
-                )}
-                <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
-                  <Cpu className="w-4 h-4" />
-                  {SUPPORTED_MAKES.map((m, i) => (
-                    <span key={m.value}>
-                      {i > 0 ? ', ' : ''}
-                      {devices.filter((d) => d.make === m.value).length} {m.label}
-                    </span>
-                  ))}
-                  {' '}({devices.length} total)
-                </div>
-              </div>
-
-              {/* Settings form */}
               <div className="grid gap-4 grid-cols-1 w-full max-w-full">
-                <div className="space-y-2 min-w-0 overflow-hidden">
-                  <Label htmlFor="polling_interval" className="text-sm">Polling Interval (minutes)</Label>
-                  <Input
-                    id="polling_interval"
-                    type="number"
-                    min="1"
-                    max="60"
-                    className="w-full"
-                    value={collectorSettings.polling_interval_minutes}
-                    onChange={(e) =>
-                      updateCollectorSettings({
-                        ...collectorSettings,
-                        polling_interval_minutes: parseInt(e.target.value) || 15,
-                      })
-                    }
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    How often to poll devices for new data (home fleets: 1–2 min recommended)
-                  </p>
-                </div>
-
-                <div className="space-y-2 min-w-0 overflow-hidden">
-                  <Label htmlFor="device_check_interval" className="text-sm">Device Check Interval (minutes)</Label>
-                  <Input
-                    id="device_check_interval"
-                    type="number"
-                    min="1"
-                    max="30"
-                    className="w-full"
-                    value={collectorSettings.device_check_interval_minutes}
-                    onChange={(e) =>
-                      updateCollectorSettings({
-                        ...collectorSettings,
-                        device_check_interval_minutes: parseInt(e.target.value) || 5,
-                      })
-                    }
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    How often to check for new or updated devices
-                  </p>
-                </div>
-
                 {/* Pool Type Selection */}
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="pool_type" className="text-sm">Mining Pool</Label>
@@ -1102,8 +1038,122 @@ export default function SettingsPage() {
                 </div>
               )}
 
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Data & costs Tab */}
+        <TabsContent value="data" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Server className="h-5 w-5" />
+                Data collector
+              </CardTitle>
+              <CardDescription>
+                Monitor and configure the data collection service
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="max-w-2xl space-y-4 overflow-x-auto sm:space-y-6">
+              {/* Status badges */}
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2 sm:gap-4 min-w-0 max-w-full">
+                <div className="flex items-center gap-2">
+                  {collectorStatus?.reachable === false ? (
+                    <StatusBadge status="critical">Unreachable</StatusBadge>
+                  ) : collectorStatus?.status === 'degraded' ? (
+                    <StatusBadge status="warning">Degraded</StatusBadge>
+                  ) : collectorStatus?.reachable || collectorStatus?.status === 'healthy' || collectorStatus?.status === 'starting' ? (
+                    <StatusBadge status="ok">{collectorStatus?.status === 'starting' ? 'Starting' : 'Healthy'}</StatusBadge>
+                  ) : (
+                    <Badge variant="outline" className="text-muted-foreground">
+                      Status unknown
+                    </Badge>
+                  )}
+                </div>
+                {collectorStatus?.next_run && (
+                  <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
+                    <Clock className="w-4 h-4" />
+                    Next run: {formatTime(collectorStatus.next_run)}
+                  </div>
+                )}
+                {collectorStatus?.last_success_at && (
+                  <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
+                    Last success: {formatRelativeTime(collectorStatus.last_success_at)}
+                  </div>
+                )}
+                {collectorStatus?.last_error && (
+                  <div className="w-full text-xs text-status-warning-fg break-words">
+                    Last error: {collectorStatus.last_error}
+                  </div>
+                )}
+                <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
+                  <Cpu className="w-4 h-4" />
+                  {SUPPORTED_MAKES.map((m, i) => (
+                    <span key={m.value}>
+                      {i > 0 ? ', ' : ''}
+                      {devices.filter((d) => d.make === m.value).length} {m.label}
+                    </span>
+                  ))}
+                  {' '}({devices.length} total)
+                </div>
+              </div>
+
+              <div className="grid gap-4 grid-cols-1 w-full max-w-full">
+                <div className="space-y-2 min-w-0 overflow-hidden">
+                  <Label htmlFor="polling_interval" className="text-sm">Polling Interval (minutes)</Label>
+                  <Input
+                    id="polling_interval"
+                    type="number"
+                    min="1"
+                    max="60"
+                    className="w-full"
+                    value={collectorSettings.polling_interval_minutes}
+                    onChange={(e) =>
+                      updateCollectorSettings({
+                        ...collectorSettings,
+                        polling_interval_minutes: parseInt(e.target.value) || 15,
+                      })
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    How often to poll devices for new data (home fleets: 1–2 min recommended)
+                  </p>
+                </div>
+
+                <div className="space-y-2 min-w-0 overflow-hidden">
+                  <Label htmlFor="device_check_interval" className="text-sm">Device Check Interval (minutes)</Label>
+                  <Input
+                    id="device_check_interval"
+                    type="number"
+                    min="1"
+                    max="30"
+                    className="w-full"
+                    value={collectorSettings.device_check_interval_minutes}
+                    onChange={(e) =>
+                      updateCollectorSettings({
+                        ...collectorSettings,
+                        device_check_interval_minutes: parseInt(e.target.value) || 5,
+                      })
+                    }
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    How often to check for new or updated devices
+                  </p>
+                </div>
+
+              </div>
+
+              <Button variant="outline" onClick={triggerManualPoll} className="w-full sm:w-auto">
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Trigger Manual Poll
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="max-w-2xl space-y-4 pt-6 sm:space-y-6">
               {/* Retention */}
-              <div className="pt-4 border-t space-y-4">
+              <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4" />
                   <Label className="text-base font-medium">Data retention</Label>
@@ -1151,7 +1201,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Cost Analysis Settings */}
-              <div className="pt-4 border-t space-y-4">
+              <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <DollarSign className="h-4 w-4" />
                   <Label className="text-base font-medium">Cost Analysis</Label>
@@ -1219,37 +1269,15 @@ export default function SettingsPage() {
 
               </div>
 
-              {/* Action buttons */}
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-4">
-                <Button onClick={handleSaveCollectorSettings} disabled={savingSettings} className="w-full sm:w-auto">
-                  {savingSettings ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    'Save Settings'
-                  )}
-                </Button>
-                <Button variant="outline" onClick={triggerManualPoll} className="w-full sm:w-auto">
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Trigger Manual Poll
-                </Button>
-              </div>
             </CardContent>
           </Card>
         </TabsContent>
 
-        {/* Notifications Tab */}
-        <TabsContent value="notifications" className="space-y-6">
+        {/* Alerts Tab */}
+        <TabsContent value="alerts" className="space-y-6">
           <NotificationsSettings
             settings={collectorSettings}
-            setSettings={(s) => {
-              setCollectorSettings((prev) => (typeof s === 'function' ? s(prev) : s))
-              setCollectorDirty(true)
-            }}
-            onSave={handleSaveCollectorSettings}
-            saving={savingSettings}
+            setSettings={(s) => setCollectorSettings((prev) => (typeof s === 'function' ? s(prev) : s))}
           />
         </TabsContent>
 
@@ -1361,13 +1389,21 @@ export default function SettingsPage() {
 
       </Tabs>
 
+      {tabDirty && (
+        <SaveBar
+          onSave={handleSaveCollectorSettings}
+          onDiscard={discardTabChanges}
+          saving={savingSettings}
+        />
+      )}
+
       {/* Unsaved changes guard */}
       <Dialog open={!!pendingTab} onOpenChange={(open) => { if (!open) setPendingTab(null) }}>
         <DialogContent onClose={() => setPendingTab(null)}>
           <DialogHeader>
             <DialogTitle>Unsaved changes</DialogTitle>
             <DialogDescription>
-              You have unsaved collector or notification settings. Leave without saving?
+              You have unsaved changes in this tab. Leave without saving?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1375,10 +1411,9 @@ export default function SettingsPage() {
             <Button
               variant="destructive"
               onClick={() => {
-                setCollectorDirty(false)
+                discardTabChanges()
                 setSettingsTab(pendingTab)
                 setPendingTab(null)
-                fetchData()
               }}
             >
               Discard
