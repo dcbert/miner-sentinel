@@ -31,7 +31,7 @@ import {
   SUPPORTED_MAKES,
   unwrapList,
 } from '@/lib/devices'
-import { formatRelativeTime } from '@/lib/formatters'
+import { formatRelativeTime, formatTime, formatTimestamp } from '@/lib/formatters'
 import {
   BTC_DONATE_ADDRESS,
   GITHUB_ISSUES_URL,
@@ -424,18 +424,7 @@ export default function SettingsPage() {
     }
   }
 
-  const formatLastSeen = (lastSeen) => {
-    if (!lastSeen) return 'Never'
-    const date = new Date(lastSeen)
-    const now = new Date()
-    const diffMs = now - date
-    const diffMins = Math.floor(diffMs / 60000)
-
-    if (diffMins < 1) return 'Just now'
-    if (diffMins < 60) return `${diffMins}m ago`
-    if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`
-    return date.toLocaleDateString()
-  }
+  const formatLastSeen = (lastSeen) => (lastSeen ? formatTimestamp(lastSeen) : 'Never')
 
   const DeviceTable = ({ devices: rows }) => {
     if (rows.length === 0) {
@@ -757,7 +746,7 @@ export default function SettingsPage() {
                 {collectorStatus?.next_run && (
                   <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
                     <Clock className="w-4 h-4" />
-                    Next run: {new Date(collectorStatus.next_run).toLocaleTimeString()}
+                    Next run: {formatTime(collectorStatus.next_run)}
                   </div>
                 )}
                 {collectorStatus?.last_success_at && (

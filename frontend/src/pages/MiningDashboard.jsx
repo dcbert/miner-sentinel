@@ -48,9 +48,12 @@ import {
 import {
   formatDifficulty,
   formatHashrate,
+  formatDateTime,
+  formatEnergy,
   formatNumber,
   formatPower,
   formatTemp,
+  formatTimestamp,
 } from '@/lib/formatters';
 import { useTimeRange } from '@/lib/TimeRangeContext';
 import { getChartTimeAxisConfig, formatRangeWindow, toTimeRangeParams } from '@/lib/timeRange'
@@ -112,13 +115,13 @@ function DeviceCard({ device, miningStats, hardwareStats, deviceType, onClick })
           <div className="space-y-0.5 sm:space-y-1">
             <p className="text-[10px] text-muted-foreground sm:text-xs">Temperature</p>
             <p className={`text-sm font-bold tabular-metrics sm:text-lg ${tempColor}`}>
-              {formatTemp(temp, 0)}
+              {formatTemp(temp)}
             </p>
           </div>
           <div className="space-y-0.5 sm:space-y-1">
             <p className="text-[10px] text-muted-foreground sm:text-xs">Power</p>
             <p className="text-xs font-medium tabular-metrics sm:text-sm">
-              {formatPower(hardwareStats?.power_watts, 0)}
+              {formatPower(hardwareStats?.power_watts)}
             </p>
           </div>
           <div className="space-y-0.5 sm:space-y-1">
@@ -127,7 +130,7 @@ function DeviceCard({ device, miningStats, hardwareStats, deviceType, onClick })
               variant="outline"
               className="border-status-online/30 bg-status-online/10 px-1.5 text-[10px] text-status-online-fg sm:px-2 sm:text-xs"
             >
-              {miningStats?.shares_accepted?.toLocaleString() || 0}
+              {formatNumber(miningStats?.shares_accepted || 0)}
             </Badge>
           </div>
         </div>
@@ -228,11 +231,7 @@ export default function MiningDashboard() {
       deviceType: stat.device_type || 'bitaxe',
     }))
 
-  const formatHashrateGH = (ghsValue) => formatHashrate(ghsValue)
-  const formatDeviceHashrate = (hashrateValue) => formatHashrate(hashrateValue)
   const formatShares = (shares) => formatNumber(shares)
-  const formatYAxisHashrate = (value) => formatHashrate(value)
-  const formatYAxisShares = (value) => formatNumber(value)
 
   // Adaptive X-axis labels based on selected global time range
   const timeAxis = getChartTimeAxisConfig(range.hours)
@@ -257,7 +256,7 @@ export default function MiningDashboard() {
                   </span>
                 </div>
                 <span className="font-bold" style={{ color: entry.color }}>
-                  {entry.dataKey.includes('hashrate') ? formatHashrateGH(entry.value) : formatNumber(entry.value)}
+                  {entry.dataKey.includes('hashrate') ? formatHashrate(entry.value) : formatNumber(entry.value)}
                 </span>
               </div>
             ))}
@@ -268,20 +267,7 @@ export default function MiningDashboard() {
     return null
   }
 
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A'
-    return new Date(dateString).toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  }
-
-  const formatTimestamp = (timestamp) => {
-    if (!timestamp) return 'N/A'
-    return new Date(timestamp * 1000).toLocaleString()
-  }
+  const formatEpoch = (seconds) => (seconds ? formatDateTime(seconds * 1000) : formatDateTime(null))
 
   const formatProbability = (probability) => {
     // For very small probabilities, format as "1 in X" instead of percentage
@@ -291,7 +277,7 @@ export default function MiningDashboard() {
       if (odds > 1e12) return `1 in ${(odds / 1e12).toFixed(2)} trillion`
       if (odds > 1e9) return `1 in ${(odds / 1e9).toFixed(2)} billion`
       if (odds > 1e6) return `1 in ${(odds / 1e6).toFixed(2)} million`
-      return `1 in ${odds.toLocaleString()}`
+      return `1 in ${formatNumber(odds)}`
     }
     // For slightly larger probabilities, show as percentage
     return `${(probability * 100).toFixed(6)}%`
@@ -306,7 +292,7 @@ export default function MiningDashboard() {
     if (num >= 1e6) return `${(num / 1e6).toFixed(2)} million`
     if (num >= 1e3) return `${(num / 1e3).toFixed(1)} thousand`
 
-    return Math.round(num).toLocaleString()
+    return formatNumber(Math.round(num))
   }
 
   // Prepare chart data for hashrate trends (trend endpoint is ascending; list may be reverse)
@@ -445,7 +431,7 @@ export default function MiningDashboard() {
             value={
               poolSampleFresh
                 ? formatHashrate(latestStats?.hashrate_1m)
-                : formatHashrateGH(totalHashrateGhs)
+                : formatHashrate(totalHashrateGhs)
             }
             subtitle={poolSampleFresh ? 'Pool reported · 1m' : 'Fleet sum (pool sample stale)'}
             icon={Hash}
@@ -469,13 +455,13 @@ export default function MiningDashboard() {
           />
           <MetricCard
             label="Total Power"
-            value={formatPower(totalPowerWatts, 0)}
-            subtitle={`${((totalPowerWatts / 1000) * 24).toFixed(1)} kWh/day`}
+            value={formatPower(totalPowerWatts)}
+            subtitle={`${formatEnergy((totalPowerWatts / 1000) * 24, 1)}/day`}
             icon={Zap}
           />
           <MetricCard
             label="Best Share"
-            value={maxBestDifficulty ? formatDifficulty(maxBestDifficulty) : '0'}
+            value={formatDifficulty(maxBestDifficulty || 0)}
             subtitle="Device best difficulty"
             icon={Trophy}
           />
@@ -668,13 +654,13 @@ export default function MiningDashboard() {
                               />
                             </TableCell>
                             <TableCell className="font-mono tabular-metrics text-sm">
-                              {formatDeviceHashrate(miningStats?.hashrate_ghs)}
+                              {formatHashrate(miningStats?.hashrate_ghs)}
                             </TableCell>
                             <TableCell className={cn('tabular-metrics', tempColor)}>
                               {formatTemp(temp, 1)}
                             </TableCell>
                             <TableCell className="tabular-metrics">
-                              {formatPower(hardwareStats?.power_watts, 0)}
+                              {formatPower(hardwareStats?.power_watts)}
                             </TableCell>
                             <TableCell>
                               <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -718,10 +704,9 @@ export default function MiningDashboard() {
                   <div className="rounded-md border border-border/60 p-3">
                     <p className="text-xs text-muted-foreground">Pool 1m hashrate</p>
                     <p className="font-medium">
-                      {stratumCompare.selected_pool?.latest?.hashrate_1m ||
-                        (stratumCompare.selected_pool?.latest?.hashrate_1m_ghs != null
-                          ? `${stratumCompare.selected_pool.latest.hashrate_1m_ghs} GH/s`
-                          : '—')}
+                      {stratumCompare.selected_pool?.latest?.hashrate_1m
+                        ? formatHashrate(stratumCompare.selected_pool.latest.hashrate_1m)
+                        : formatHashrate(stratumCompare.selected_pool?.latest?.hashrate_1m_ghs)}
                     </p>
                   </div>
                   <div className="rounded-md border border-border/60 p-3">
@@ -832,7 +817,7 @@ export default function MiningDashboard() {
                   tickLine={false}
                 />
                 <YAxis
-                  tickFormatter={formatYAxisHashrate}
+                  tickFormatter={(value) => formatHashrate(value)}
                   domain={['dataMin', 'dataMax']}
                   className="text-xs"
                   axisLine={false}
@@ -879,18 +864,16 @@ export default function MiningDashboard() {
                   </div>
                   <div className="flex items-center justify-between border-b py-2">
                     <span className="text-sm text-muted-foreground">Last Share</span>
-                    <span className="text-sm">{formatTimestamp(latestStats.lastshare)}</span>
+                    <span className="text-sm">{formatEpoch(latestStats.lastshare)}</span>
                   </div>
                   <div className="flex items-center justify-between border-b py-2">
                     <span className="text-sm text-muted-foreground">Authorized</span>
-                    <span className="text-sm">{formatTimestamp(latestStats.authorised)}</span>
+                    <span className="text-sm">{formatEpoch(latestStats.authorised)}</span>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <span className="text-sm text-muted-foreground">Best Ever</span>
                     <Badge variant="secondary" className="font-mono tabular-metrics">
-                      {typeof latestStats.bestever === 'string' && /[A-Za-z]/.test(latestStats.bestever)
-                        ? latestStats.bestever
-                        : formatDifficulty(latestStats.bestever)}
+                      {formatDifficulty(latestStats.bestever)}
                     </Badge>
                   </div>
                 </CardContent>
@@ -913,7 +896,7 @@ export default function MiningDashboard() {
                     </div>
                     <div className="space-y-1 rounded-lg bg-muted/50 p-3">
                       <p className="text-xs text-muted-foreground">Max Hashrate</p>
-                      <p className="text-xl font-bold tabular-metrics">{formatHashrateGH(statistics.max_hashrate_ghs)}</p>
+                      <p className="text-xl font-bold tabular-metrics">{formatHashrate(statistics.max_hashrate_ghs)}</p>
                     </div>
                     <div className="space-y-1 rounded-lg bg-muted/50 p-3">
                       <p className="text-xs text-muted-foreground">Best Share</p>
@@ -990,7 +973,7 @@ export default function MiningDashboard() {
                   tickLine={false}
                 />
                 <YAxis
-                  tickFormatter={formatYAxisShares}
+                  tickFormatter={(value) => formatNumber(value)}
                   domain={['dataMin', 'dataMax']}
                   className="text-xs"
                   axisLine={false}
@@ -1058,7 +1041,7 @@ export default function MiningDashboard() {
                               const best = stat.bestshare ?? stat.best_share ?? 0
                               return (
                                 <TableRow key={stat.id || index} className="hover:bg-muted/30">
-                                  <TableCell className="text-sm font-medium">{formatDate(stat.recorded_at)}</TableCell>
+                                  <TableCell className="text-sm font-medium">{formatTimestamp(stat.recorded_at)}</TableCell>
                                   <TableCell>
                                     <Badge variant="outline" className="font-mono text-xs tabular-metrics">
                                       {formatHashrate(stat.hashrate_1m ?? stat.hashrate_1m_ghs)}

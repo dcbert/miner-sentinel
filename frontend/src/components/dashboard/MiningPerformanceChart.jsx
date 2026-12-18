@@ -1,4 +1,5 @@
 import { Area, AreaChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { formatHashrate, formatShares } from '@/lib/formatters'
 import { getChartTimeAxisConfig } from '@/lib/timeRange'
 
 export default function MiningPerformanceChart({
@@ -6,8 +7,6 @@ export default function MiningPerformanceChart({
   rangeHours = 24,
   formatAxisHashrate,
   formatAxisShares,
-  formatHashrate,
-  formatShares,
   incidents = [],
 }) {
   if (!data || data.length === 0) {

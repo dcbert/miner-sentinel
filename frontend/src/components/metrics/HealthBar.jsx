@@ -1,5 +1,12 @@
-import { formatNumber } from '@/lib/formatters'
+import { formatNumber, formatPercent, formatPower, formatTemp } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
+
+const formatValue = (value, unit, decimals) => {
+  if (unit === '°C') return formatTemp(value, decimals)
+  if (unit === 'W') return formatPower(value)
+  if (unit === '%') return formatPercent(value, decimals)
+  return `${formatNumber(value, decimals)}${unit}`
+}
 
 /**
  * Horizontal health / utilization bar with semantic thresholds.
@@ -44,8 +51,7 @@ export default function HealthBar({
           <span className="text-muted-foreground">{label}</span>
         </div>
         <span className="font-medium tabular-metrics">
-          {formatNumber(safe, decimals)}
-          {unit}
+          {formatValue(safe, unit, decimals)}
         </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -56,7 +62,7 @@ export default function HealthBar({
           aria-valuenow={safe}
           aria-valuemin={0}
           aria-valuemax={max}
-          aria-label={`${label}: ${formatNumber(safe, decimals)}${unit}`}
+          aria-label={`${label}: ${formatValue(safe, unit, decimals)}`}
         />
       </div>
     </div>

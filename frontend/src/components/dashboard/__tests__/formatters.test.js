@@ -10,11 +10,11 @@ import {
 } from '../formatters';
 
 describe('formatNumber', () => {
-  it('returns "0" for null', () => {
-    expect(formatNumber(null)).toBe('0')
+  it('returns a dash for null', () => {
+    expect(formatNumber(null)).toBe('—')
   })
-  it('returns "0" for undefined', () => {
-    expect(formatNumber(undefined)).toBe('0')
+  it('returns a dash for undefined', () => {
+    expect(formatNumber(undefined)).toBe('—')
   })
   it('formats integer with locale', () => {
     expect(formatNumber(1000)).toBe('1,000')
@@ -28,26 +28,26 @@ describe('formatNumber', () => {
 })
 
 describe('formatHashrate', () => {
-  it('returns "0 GH/s" for null', () => {
-    expect(formatHashrate(null)).toBe('0 GH/s')
+  it('returns a dash for null', () => {
+    expect(formatHashrate(null)).toBe('—')
   })
-  it('returns "0 GH/s" for undefined', () => {
-    expect(formatHashrate(undefined)).toBe('0 GH/s')
+  it('returns a dash for undefined', () => {
+    expect(formatHashrate(undefined)).toBe('—')
   })
   it('returns "0 GH/s" for zero', () => {
     expect(formatHashrate(0)).toBe('0 GH/s')
   })
-  it('returns "0 GH/s" for NaN', () => {
-    expect(formatHashrate(Number.NaN)).toBe('0 GH/s')
+  it('returns a dash for NaN', () => {
+    expect(formatHashrate(Number.NaN)).toBe('—')
   })
-  it('returns "0 GH/s" for Infinity', () => {
-    expect(formatHashrate(Number.POSITIVE_INFINITY)).toBe('0 GH/s')
+  it('returns a dash for Infinity', () => {
+    expect(formatHashrate(Number.POSITIVE_INFINITY)).toBe('—')
   })
-  it('returns "0 GH/s" for negative values', () => {
-    expect(formatHashrate(-10)).toBe('0 GH/s')
+  it('returns a dash for negative values', () => {
+    expect(formatHashrate(-10)).toBe('—')
   })
   it('formats GH/s for small values', () => {
-    expect(formatHashrate(450.5)).toBe('450.50 GH/s')
+    expect(formatHashrate(450.5)).toBe('451 GH/s')
   })
   it('formats TH/s for >= 1000 GH/s', () => {
     expect(formatHashrate(2500)).toBe('2.50 TH/s')
@@ -61,17 +61,17 @@ describe('formatHashrate', () => {
 })
 
 describe('formatNumber non-finite', () => {
-  it('returns "0" for NaN', () => {
-    expect(formatNumber(Number.NaN)).toBe('0')
+  it('returns a dash for NaN', () => {
+    expect(formatNumber(Number.NaN)).toBe('—')
   })
 })
 
 describe('formatShares', () => {
-  it('returns "0" for null', () => {
-    expect(formatShares(null)).toBe('0')
+  it('returns a dash for null', () => {
+    expect(formatShares(null)).toBe('—')
   })
-  it('returns "0" for undefined', () => {
-    expect(formatShares(undefined)).toBe('0')
+  it('returns a dash for undefined', () => {
+    expect(formatShares(undefined)).toBe('—')
   })
   it('formats small numbers as-is', () => {
     expect(formatShares(500)).toBe('500')
