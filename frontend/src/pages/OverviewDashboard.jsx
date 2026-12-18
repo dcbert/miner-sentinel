@@ -18,14 +18,19 @@ import ErrorState from '@/components/feedback/ErrorState'
 import DataFreshness from '@/components/metrics/DataFreshness'
 import HealthBar from '@/components/metrics/HealthBar'
 import MetricCard from '@/components/metrics/MetricCard'
+import StatusBadge from '@/components/status/StatusBadge'
 import StatusIndicator from '@/components/status/StatusIndicator'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
+  eventDevicePath,
   getEventMeta,
+  getToneStyles,
   isHighlightEvent,
   isProblemEvent,
+  severityTone,
+  sortBySeverity,
 } from '@/lib/activity'
 import api from '@/lib/api'
 import { makeLabel } from '@/lib/devices'
@@ -45,7 +50,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 export default function OverviewDashboard() {
   const { range } = useTimeRange()
@@ -261,15 +266,15 @@ export default function OverviewDashboard() {
         <div
           className={`rounded-xl border px-4 py-3 ${
             criticalCount > 0
-              ? 'border-red-500/30 bg-red-500/5'
-              : 'border-amber-500/30 bg-amber-500/5'
+              ? 'border-status-critical/30 bg-status-critical/5'
+              : 'border-status-warning/30 bg-status-warning/5'
           }`}
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex gap-3">
               <AlertTriangle
                 className={`mt-0.5 h-5 w-5 shrink-0 ${
-                  criticalCount > 0 ? 'text-red-500' : 'text-amber-500'
+                  criticalCount > 0 ? 'text-status-critical-fg' : 'text-status-warning-fg'
                 }`}
               />
               <div className="space-y-1">
@@ -294,12 +299,29 @@ export default function OverviewDashboard() {
                   </p>
                 )}
                 <ul className="space-y-1">
-                  {openAlerts.slice(0, 5).map((ev) => {
+                  {sortBySeverity(openAlerts).slice(0, 5).map((ev) => {
                     const meta = getEventMeta(ev.event_type)
+                    const styles = getToneStyles(severityTone(ev.severity, ev.event_type))
                     return (
-                      <li key={ev.id} className="text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground/80">{ev.message}</span>
-                        <span className="text-muted-foreground/70"> · {meta.label}</span>
+                      <li key={ev.id} className="flex items-start gap-2 text-xs text-muted-foreground">
+                        <span
+                          className={`mt-1 h-2 w-2 shrink-0 rounded-full ${styles.dot}`}
+                          role="img"
+                          aria-label={`${ev.severity} severity`}
+                        />
+                        <span>
+                          {ev.device_name && (
+                            <Link
+                              to={eventDevicePath(ev)}
+                              className="font-medium text-foreground underline-offset-2 hover:underline"
+                            >
+                              {ev.device_name}
+                            </Link>
+                          )}
+                          {ev.device_name && ' · '}
+                          <span className="font-medium text-foreground/80">{ev.message}</span>
+                          <span className="text-muted-foreground/70"> · {meta.label}</span>
+                        </span>
                       </li>
                     )
                   })}
@@ -323,12 +345,12 @@ export default function OverviewDashboard() {
 
       {/* Recent highlights (records / recoveries) — never framed as problems */}
       {recentHighlights.length > 0 && (
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3">
+        <div className="rounded-xl border border-status-online/25 bg-status-online/5 px-4 py-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex gap-3">
-              <Award className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
+              <Award className="mt-0.5 h-5 w-5 shrink-0 text-status-online-fg" />
               <div className="space-y-1">
-                <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">
+                <p className="text-sm font-medium text-status-online-fg">
                   Recent highlight{recentHighlights.length === 1 ? '' : 's'}
                 </p>
                 <ul className="space-y-1">
@@ -400,7 +422,7 @@ export default function OverviewDashboard() {
                   Fleet hashrate & shares · {range.label.toLowerCase()}
                 </CardDescription>
               </div>
-              <Badge variant="secondary" className="shrink-0 font-mono tabular-metrics">
+              <Badge variant="neutral" className="shrink-0 font-mono tabular-metrics">
                 {formatHashrate(totalHashrate)}
               </Badge>
             </div>
@@ -426,19 +448,13 @@ export default function OverviewDashboard() {
                 <CardDescription>Hardware monitoring · {range.label.toLowerCase()}</CardDescription>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <Badge
-                  variant={
-                    tempStatus === 'normal'
-                      ? 'secondary'
-                      : tempStatus === 'warning'
-                        ? 'outline'
-                        : 'destructive'
-                  }
+                <StatusBadge
+                  status={tempStatus === 'normal' ? 'ok' : tempStatus === 'warning' ? 'warning' : 'critical'}
                   className="tabular-metrics"
                 >
                   {formatTemp(avgTemp)}
-                </Badge>
-                <Badge variant="secondary" className="tabular-metrics">
+                </StatusBadge>
+                <Badge variant="neutral" className="tabular-metrics">
                   {formatPower(totalPower)}
                 </Badge>
               </div>

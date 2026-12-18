@@ -127,17 +127,17 @@ describe('StatRow', () => {
   it('applies destructive variant class', () => {
     render(<StatRow label="L" value="V" variant="destructive" />)
     const span = screen.getByText('V')
-    expect(span.className).toContain('destructive')
+    expect(span.className).toContain('status-critical')
   })
 
   it('applies success variant class', () => {
     render(<StatRow label="L" value="V" variant="success" />)
-    expect(screen.getByText('V').className).toContain('green')
+    expect(screen.getByText('V').className).toContain('status-online')
   })
 
   it('applies warning variant class', () => {
     render(<StatRow label="L" value="V" variant="warning" />)
-    expect(screen.getByText('V').className).toContain('yellow')
+    expect(screen.getByText('V').className).toContain('status-warning')
   })
 
   it('applies primary variant class', () => {

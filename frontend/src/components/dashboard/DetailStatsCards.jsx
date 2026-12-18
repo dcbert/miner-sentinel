@@ -18,7 +18,7 @@ export function PoolStatsCard({ pool }) {
       />
       <div className="flex justify-between items-center">
         <span className="text-sm text-muted-foreground">Stale Share Rate</span>
-        <span className={`font-medium ${(pool.performance.stale_rate || 0) > 2 ? 'text-destructive' : 'text-green-500'}`}>
+        <span className={`font-medium ${(pool.performance.stale_rate || 0) > 2 ? 'text-status-critical-fg' : 'text-status-online-fg'}`}>
           {formatPercent(pool.performance.stale_rate || 0)}
         </span>
       </div>

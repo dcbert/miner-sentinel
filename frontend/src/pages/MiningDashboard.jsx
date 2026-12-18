@@ -28,6 +28,7 @@ import SectionHeader from '@/components/layout/SectionHeader'
 import DataFreshness from '@/components/metrics/DataFreshness';
 import MetricCard from '@/components/metrics/MetricCard';
 import StatusIndicator from '@/components/status/StatusIndicator';
+import StatusBadge from '@/components/status/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -754,13 +755,9 @@ export default function MiningDashboard() {
                             </TableCell>
                             <TableCell>
                               {row.matches_selected_pool_type === true ? (
-                                <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
-                                  Match
-                                </Badge>
+                                <StatusBadge status="ok">Match</StatusBadge>
                               ) : row.matches_selected_pool_type === false ? (
-                                <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
-                                  Different
-                                </Badge>
+                                <StatusBadge status="warning">Different</StatusBadge>
                               ) : (
                                 <span className="text-xs text-muted-foreground">Unknown</span>
                               )}
@@ -1061,7 +1058,7 @@ export default function MiningDashboard() {
                                   </TableCell>
                                   <TableCell>
                                     <Badge
-                                      variant={best > 1e9 ? 'default' : best > 1e6 ? 'secondary' : 'outline'}
+                                      variant={best > 1e9 ? 'neutral' : 'outline'}
                                       className="font-mono text-xs tabular-metrics"
                                     >
                                       {best ? formatDifficulty(best) : '0'}

@@ -28,10 +28,10 @@ import { deviceDetailPath } from '@/lib/devices'
 import { cn } from '@/lib/utils'
 
 const KIND_META = {
-  offline: { icon: WifiOff, tone: 'text-red-500 bg-red-500/10 border-red-500/20' },
-  temperature: { icon: Thermometer, tone: 'text-orange-500 bg-orange-500/10 border-orange-500/20' },
-  thermal: { icon: Thermometer, tone: 'text-orange-500 bg-orange-500/10 border-orange-500/20' },
-  default: { icon: AlertTriangle, tone: 'text-amber-500 bg-amber-500/10 border-amber-500/20' },
+  offline: { icon: WifiOff, tone: 'text-status-critical-fg bg-status-critical/10 border-status-critical/20' },
+  temperature: { icon: Thermometer, tone: 'text-status-warning-fg bg-status-warning/10 border-status-warning/20' },
+  thermal: { icon: Thermometer, tone: 'text-status-warning-fg bg-status-warning/10 border-status-warning/20' },
+  default: { icon: AlertTriangle, tone: 'text-status-warning-fg bg-status-warning/10 border-status-warning/20' },
 }
 
 function kindMeta(kind) {
@@ -102,7 +102,7 @@ export default function AdvisorPanel() {
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
-        <Lightbulb className="h-4 w-4 text-amber-500" />
+        <Lightbulb className="h-4 w-4 text-muted-foreground" />
         <span className="flex-1 text-sm font-medium">
           {suggestions.length} suggestion{suggestions.length === 1 ? '' : 's'}
         </span>

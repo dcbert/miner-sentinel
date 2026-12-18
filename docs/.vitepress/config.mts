@@ -66,6 +66,7 @@ export default defineConfig({
         items: [
           { text: 'Development setup', link: '/contributing/' },
           { text: 'Adding a miner make', link: '/contributing/adding-a-miner' },
+          { text: 'Design rules', link: '/contributing/design' },
         ],
       },
     ],

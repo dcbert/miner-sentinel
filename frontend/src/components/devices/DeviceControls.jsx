@@ -289,7 +289,7 @@ export default function DeviceControls({ make, deviceId, device }) {
 
       {!online && (
         <div
-          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300"
+          className="rounded-xl border border-status-critical/30 bg-status-critical/10 px-4 py-3 text-sm text-status-critical-fg"
           role="status"
         >
           Device offline — controls stay disabled until the next successful poll.
@@ -312,7 +312,7 @@ export default function DeviceControls({ make, deviceId, device }) {
           <Card className="border-border/70">
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/10 text-red-500">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-critical/10 text-status-critical-fg">
                   <Power className="h-4 w-4" />
                 </span>
                 Reboot
@@ -343,7 +343,7 @@ export default function DeviceControls({ make, deviceId, device }) {
           <Card className="border-border/70">
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                   <Fan className="h-4 w-4" />
                 </span>
                 Fan
@@ -396,7 +396,7 @@ export default function DeviceControls({ make, deviceId, device }) {
           <Card className="border-border/70">
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/10 text-violet-500">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                   <Gauge className="h-4 w-4" />
                 </span>
                 Frequency
@@ -435,7 +435,7 @@ export default function DeviceControls({ make, deviceId, device }) {
           <Card className="border-border/70">
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-500">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                   <Zap className="h-4 w-4" />
                 </span>
                 Voltage
@@ -502,7 +502,7 @@ export default function DeviceControls({ make, deviceId, device }) {
           <Card className="border-border/70">
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                   <SlidersHorizontal className="h-4 w-4" />
                 </span>
                 Avalon workmode

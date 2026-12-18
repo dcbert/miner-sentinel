@@ -21,7 +21,7 @@ export default function KPISection({ analytics, mining, hardware, pool }) {
         icon={Cpu}
         trend={{
           icon: TrendingUp,
-          color: "text-green-500",
+          color: "text-status-online-fg",
           text: `${formatPercent(mining.period.hashrate_stability)} stable`
         }}
       />
@@ -41,7 +41,7 @@ export default function KPISection({ analytics, mining, hardware, pool }) {
         icon={Award}
         trend={{
           icon: Shield,
-          color: "text-blue-500",
+          color: "text-muted-foreground",
           text: `Last found: ${getBestShareTimestamp(mining, pool)}`
         }}
         className={getBestShareValue(mining, pool) ? '' : 'text-muted-foreground'}
@@ -54,7 +54,7 @@ export default function KPISection({ analytics, mining, hardware, pool }) {
         icon={Zap}
         trend={{
           icon: Power,
-          color: "text-yellow-500",
+          color: "text-muted-foreground",
           text: `${formatEnergy((hardware.current.total_power_watts / 1000) * 24, 1)}/day`
         }}
       />

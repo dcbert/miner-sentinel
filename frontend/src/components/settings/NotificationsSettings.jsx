@@ -2,6 +2,7 @@
  * Notifications management UI: channels (Telegram / Discord) + per-event rules.
  */
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import StatusBadge from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -35,53 +36,53 @@ import { useMemo, useState } from 'react'
 const ALERT_META = {
   device_offline: {
     icon: WifiOff,
-    accent: 'text-red-500',
-    bg: 'bg-red-500/10',
+    accent: 'text-status-critical-fg',
+    bg: 'bg-status-critical/10',
   },
   device_online: {
     icon: Wifi,
-    accent: 'text-green-500',
-    bg: 'bg-green-500/10',
+    accent: 'text-status-online-fg',
+    bg: 'bg-status-online/10',
   },
   hashrate_stagnation: {
     icon: AlertTriangle,
-    accent: 'text-amber-500',
-    bg: 'bg-amber-500/10',
+    accent: 'text-status-warning-fg',
+    bg: 'bg-status-warning/10',
   },
   auto_restart: {
     icon: Power,
-    accent: 'text-orange-500',
-    bg: 'bg-orange-500/10',
+    accent: 'text-status-warning-fg',
+    bg: 'bg-status-warning/10',
   },
   best_difficulty: {
     icon: Award,
-    accent: 'text-yellow-500',
-    bg: 'bg-yellow-500/10',
+    accent: 'text-status-online-fg',
+    bg: 'bg-status-online/10',
   },
   temperature_high: {
     icon: Thermometer,
-    accent: 'text-red-500',
-    bg: 'bg-red-500/10',
+    accent: 'text-status-critical-fg',
+    bg: 'bg-status-critical/10',
   },
   fan_dead: {
     icon: Fan,
-    accent: 'text-orange-500',
-    bg: 'bg-orange-500/10',
+    accent: 'text-status-critical-fg',
+    bg: 'bg-status-critical/10',
   },
   pool_down: {
     icon: Server,
-    accent: 'text-amber-500',
-    bg: 'bg-amber-500/10',
+    accent: 'text-status-warning-fg',
+    bg: 'bg-status-warning/10',
   },
   collector_down: {
     icon: Server,
-    accent: 'text-red-500',
-    bg: 'bg-red-500/10',
+    accent: 'text-status-critical-fg',
+    bg: 'bg-status-critical/10',
   },
   expected_hashrate_drop: {
     icon: TrendingDown,
-    accent: 'text-amber-500',
-    bg: 'bg-amber-500/10',
+    accent: 'text-status-warning-fg',
+    bg: 'bg-status-warning/10',
   },
 }
 
@@ -248,36 +249,15 @@ export default function NotificationsSettings({
               <Badge variant="outline" className="font-normal">
                 {enabledCount}/{ALERT_ORDER.length} alerts on
               </Badge>
-              <Badge
-                variant="outline"
-                className={
-                  channelsReady.telegram
-                    ? 'bg-green-500/10 text-green-600 border-green-500/20'
-                    : 'text-muted-foreground'
-                }
-              >
+              <StatusBadge status={channelsReady.telegram ? 'ok' : 'disabled'}>
                 Telegram {channelsReady.telegram ? 'ready' : 'off'}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={
-                  channelsReady.discord
-                    ? 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20'
-                    : 'text-muted-foreground'
-                }
-              >
+              </StatusBadge>
+              <StatusBadge status={channelsReady.discord ? 'ok' : 'disabled'}>
                 Discord {channelsReady.discord ? 'ready' : 'off'}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={
-                  channelsReady.ntfy
-                    ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
-                    : 'text-muted-foreground'
-                }
-              >
+              </StatusBadge>
+              <StatusBadge status={channelsReady.ntfy ? 'ok' : 'disabled'}>
                 ntfy {channelsReady.ntfy ? 'ready' : 'off'}
-              </Badge>
+              </StatusBadge>
             </div>
           </div>
         </CardContent>
@@ -303,8 +283,8 @@ export default function NotificationsSettings({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-sky-500/10">
-                  <Send className="h-4 w-4 text-sky-500" />
+                <div className="p-2 rounded-lg bg-muted">
+                  <Send className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div>
                   <CardTitle className="text-base">Telegram</CardTitle>
@@ -326,10 +306,7 @@ export default function NotificationsSettings({
               {settings.telegram_bot_token_configured && !showTelegramToken ? (
                 <div className="flex gap-2">
                   <div className="flex-1 flex items-center px-3 py-2 rounded-md border bg-muted/40 text-sm">
-                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
-                      <CheckCircle2 className="w-3 h-3 mr-1" />
-                      Configured
-                    </Badge>
+                    <StatusBadge status="ok">Configured</StatusBadge>
                     <span className="ml-2 text-muted-foreground text-xs">Leave blank to keep</span>
                   </div>
                   <Button
@@ -422,8 +399,8 @@ export default function NotificationsSettings({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-indigo-500/10">
-                  <MessageCircle className="h-4 w-4 text-indigo-400" />
+                <div className="p-2 rounded-lg bg-muted">
+                  <MessageCircle className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div>
                   <CardTitle className="text-base">Discord</CardTitle>
@@ -445,10 +422,7 @@ export default function NotificationsSettings({
               {settings.discord_webhook_url_configured && !showDiscordWebhook ? (
                 <div className="flex gap-2">
                   <div className="flex-1 flex items-center px-3 py-2 rounded-md border bg-muted/40 text-sm">
-                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
-                      <CheckCircle2 className="w-3 h-3 mr-1" />
-                      Configured
-                    </Badge>
+                    <StatusBadge status="ok">Configured</StatusBadge>
                     <span className="ml-2 text-muted-foreground text-xs">Leave blank to keep</span>
                   </div>
                   <Button
@@ -529,8 +503,8 @@ export default function NotificationsSettings({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-emerald-500/10">
-                  <Bell className="h-4 w-4 text-emerald-500" />
+                <div className="p-2 rounded-lg bg-muted">
+                  <Bell className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div>
                   <CardTitle className="text-base">ntfy</CardTitle>
@@ -561,9 +535,7 @@ export default function NotificationsSettings({
               {settings.ntfy_token_configured && !showNtfyToken ? (
                 <div className="flex gap-2">
                   <div className="flex-1 flex items-center px-3 py-2 rounded-md border bg-muted/40 text-sm">
-                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
-                      Configured
-                    </Badge>
+                    <StatusBadge status="ok">Configured</StatusBadge>
                   </div>
                   <Button type="button" variant="outline" size="icon" onClick={() => setShowNtfyToken(true)} aria-label="Change ntfy token">
                     <Edit className="h-4 w-4" />
@@ -606,8 +578,8 @@ export default function NotificationsSettings({
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-amber-500/10">
-                  <Server className="h-4 w-4 text-amber-500" />
+                <div className="p-2 rounded-lg bg-muted">
+                  <Server className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div>
                   <CardTitle className="text-base">Gotify</CardTitle>
@@ -638,9 +610,7 @@ export default function NotificationsSettings({
               {settings.gotify_token_configured && !showGotifyToken ? (
                 <div className="flex gap-2">
                   <div className="flex-1 flex items-center px-3 py-2 rounded-md border bg-muted/40 text-sm">
-                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
-                      Configured
-                    </Badge>
+                    <StatusBadge status="ok">Configured</StatusBadge>
                   </div>
                   <Button type="button" variant="outline" size="icon" onClick={() => setShowGotifyToken(true)} aria-label="Change Gotify token">
                     <Edit className="h-4 w-4" />
@@ -706,9 +676,7 @@ export default function NotificationsSettings({
               {settings.webhook_url_configured && !showWebhookUrl ? (
                 <div className="flex gap-2">
                   <div className="flex-1 flex items-center px-3 py-2 rounded-md border bg-muted/40 text-sm">
-                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
-                      Configured
-                    </Badge>
+                    <StatusBadge status="ok">Configured</StatusBadge>
                   </div>
                   <Button type="button" variant="outline" size="icon" onClick={() => setShowWebhookUrl(true)} aria-label="Change webhook URL">
                     <Edit className="h-4 w-4" />
@@ -753,8 +721,8 @@ export default function NotificationsSettings({
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-violet-500/10">
-              <Moon className="h-4 w-4 text-violet-500" />
+            <div className="p-2 rounded-lg bg-muted">
+              <Moon className="h-4 w-4 text-muted-foreground" />
             </div>
             <div>
               <CardTitle className="text-base">Quiet hours & re-alert</CardTitle>
