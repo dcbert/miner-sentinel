@@ -8,6 +8,7 @@ import {
   formatHashrate,
   formatMoney,
   formatNumber,
+  formatOdds,
   formatPercent,
   formatPower,
   formatRelativeTime,
@@ -188,5 +189,20 @@ describe('formatRelativeTime / getFreshnessState', () => {
     expect(getFreshnessState(new Date(now.getTime() - 10 * 60000), now)).toBe('aging')
     expect(getFreshnessState(new Date(now.getTime() - 30 * 60000), now)).toBe('stale')
     expect(getFreshnessState(null, now)).toBe('unknown')
+  })
+})
+
+describe('formatOdds', () => {
+  it('writes the odds as 1 in N', () => {
+    expect(formatOdds(1 / 7002398, 'per block')).toBe('1 in 7,002,398 per block')
+    expect(formatOdds(0.25)).toBe('1 in 4')
+  })
+  it('never prints scientific notation for tiny odds', () => {
+    expect(formatOdds(1e-12, 'per year')).toBe('1 in 1,000,000,000,000 per year')
+  })
+  it('handles missing, zero and certain values', () => {
+    expect(formatOdds(null)).toBe('—')
+    expect(formatOdds(0, 'per day')).toBe('—')
+    expect(formatOdds(1, 'per day')).toBe('Certain per day')
   })
 })

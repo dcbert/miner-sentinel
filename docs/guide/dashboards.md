@@ -23,7 +23,7 @@ Use the **Range** control at the top (1h, 6h, 24h, 7d, 30d, 90d or custom; defau
 
 ![Analytics dashboard](../images/analytics-dashboard.png)
 
-Tabs: Predictions, Solo, Energy, Costs, Devices. Set your electricity price and currency in **Settings → Data & costs** so Energy and Costs are right.
+Tabs: **Luck** (best share history, block odds, solo outlook), **Energy & cost** and **Compare devices**. The tab is kept in the URL (`?tab=luck`, `energy` or `compare`). Odds read as "1 in 7,002,398 per block". The assumptions line (BTC price, network hashrate, block reward) is shown once above the tabs. In Compare devices, click a column header to sort and click a row to open the device. Set your electricity price and currency in **Settings → Data & costs** so Energy & cost is right.
 
 ## Device page
 
