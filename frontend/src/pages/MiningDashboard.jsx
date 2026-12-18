@@ -429,8 +429,6 @@ export default function MiningDashboard() {
         </div>
       </div>
 
-      <AdvisorPanel />
-
       {/* KPI strip */}
       {loading && !latestStats && devices.length === 0 ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
@@ -688,6 +686,8 @@ export default function MiningDashboard() {
               </CardContent>
             </Card>
           )}
+
+          <AdvisorPanel />
         </TabsContent>
 
         <TabsContent value="pool" className="space-y-6">
