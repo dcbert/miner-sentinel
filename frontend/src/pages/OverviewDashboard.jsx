@@ -63,11 +63,12 @@ export default function OverviewDashboard() {
   const [recentHighlights, setRecentHighlights] = useState([])
   const [collectorHealth, setCollectorHealth] = useState(null)
   const [incidentMarkers, setIncidentMarkers] = useState([])
+  const [firmwareUpdates, setFirmwareUpdates] = useState(0)
 
   const fetchAnalytics = useCallback(async () => {
     try {
       setError(null)
-      const [analyticsRes, activityRes, highlightsRes, statusRes, markersRes] = await Promise.all([
+      const [analyticsRes, activityRes, highlightsRes, statusRes, markersRes, firmwareRes] = await Promise.all([
         api.get('/api/overview/analytics/', { params: toAnalyticsParams(range) }),
         api.get('/api/activity/', { params: { open: 'true', kind: 'problem', limit: 8 } }).catch(() => ({ data: null })),
         api.get('/api/activity/', { params: { open: 'false', kind: 'highlight', limit: 5 } }).catch(() => ({ data: null })),
@@ -82,7 +83,9 @@ export default function OverviewDashboard() {
             },
           })
           .catch(() => ({ data: null })),
+        api.get('/api/firmware/').catch(() => ({ data: null })),
       ])
+      setFirmwareUpdates(firmwareRes?.data?.updates_available || 0)
       setAnalytics(analyticsRes.data)
       const problems = (activityRes.data?.results || []).filter(isProblemEvent)
       setOpenAlerts(problems)
@@ -258,7 +261,16 @@ export default function OverviewDashboard() {
         <p className="text-[11px] text-muted-foreground">
           {range.label} · {formatRangeWindow(range)}
         </p>
-        <DataFreshness updatedAt={updatedAt} live />
+        <div className="flex flex-wrap items-center gap-2">
+          {firmwareUpdates > 0 && (
+            <Link to="/mining" title="Open the Mining list to see which miners have a newer firmware">
+              <StatusBadge status="warning">
+                {firmwareUpdates} firmware {firmwareUpdates === 1 ? 'update' : 'updates'}
+              </StatusBadge>
+            </Link>
+          )}
+          <DataFreshness updatedAt={updatedAt} live />
+        </div>
       </div>
 
       {/* Issues needing attention */}

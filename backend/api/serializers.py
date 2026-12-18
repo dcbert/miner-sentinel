@@ -132,6 +132,7 @@ class CollectorSettingsSerializer(serializers.ModelSerializer):
             'alert_repeat_minutes',
             'metrics_retention_days',
             'alert_retention_days',
+            'firmware_check_enabled',
             'energy_rate',
             'energy_currency',
             'show_revenue_stats',

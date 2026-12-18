@@ -16,6 +16,7 @@ from collectors.avalon_collector import AvalonCollector
 from collectors.bitaxe_collector import BitAxeCollector
 from collectors.btcpowlab_collector import collect_btcpowlab_data
 from collectors.ckpool_collector import collect_ckpool_data
+from collectors.firmware_releases import refresh_firmware_releases
 from collectors.nerdnos_collector import NerdNOSCollector
 from collectors.nmaxe_collector import NMAxeCollector
 from collectors.parasite_collector import collect_parasite_data
@@ -83,6 +84,7 @@ collector_settings = {
     'alert_repeat_minutes': 60,
     'metrics_retention_days': 90,
     'alert_retention_days': 0,
+    'firmware_check_enabled': True,
 }
 
 # Runtime collector health (honest status for Settings / Overview)
@@ -141,7 +143,8 @@ def load_settings_from_database():
                    notification_rules,
                    quiet_hours_enabled, quiet_hours_start, quiet_hours_end,
                    alert_repeat_minutes,
-                   metrics_retention_days, alert_retention_days
+                   metrics_retention_days, alert_retention_days,
+                   firmware_check_enabled
             FROM collector_settings
             WHERE id = 1
         """)
@@ -470,6 +473,14 @@ def prune_old_data():
         return deleted
 
 
+def check_firmware_releases():
+    """Refresh cached upstream firmware releases when the cache is older than 12 hours."""
+    load_settings_from_database()
+    if not collector_settings.get('firmware_check_enabled', True):
+        return
+    refresh_firmware_releases(DATABASE_URL)
+
+
 def reschedule_jobs():
     """Reschedule jobs based on current settings from database."""
     global collector_settings
@@ -514,6 +525,16 @@ def reschedule_jobs():
         trigger=IntervalTrigger(hours=24),
         id='prune_retention',
         name='Prune old metrics and alerts',
+        replace_existing=True
+    )
+
+    # Hourly tick; the 12 hour cache age is enforced inside the refresh
+    scheduler.add_job(
+        func=check_firmware_releases,
+        trigger=IntervalTrigger(hours=1),
+        id='check_firmware',
+        name='Check upstream firmware releases',
+        next_run_time=datetime.now() + timedelta(seconds=60),
         replace_existing=True
     )
 

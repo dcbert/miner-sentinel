@@ -11,6 +11,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from .firmware import build_firmware_status
 from .models import (
     AlertEvent,
     CollectorSettings,
@@ -365,6 +366,13 @@ def csrf_token_view(request):
     from django.middleware.csrf import get_token
     csrf_token = get_token(request)
     return Response({'csrfToken': csrf_token})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def firmware_status_view(request):
+    """Installed vs latest upstream firmware for every active device."""
+    return Response(build_firmware_status())
 
 
 # Data Collector Settings Views

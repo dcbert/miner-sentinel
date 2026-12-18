@@ -32,6 +32,7 @@ urlpatterns = [
     # Explicit pool routes before router so "stratum-compare" is not treated as a pk
     path('pool/stratum-compare/', views.stratum_pool_compare, name='stratum-pool-compare'),
     path('', include(router.urls)),
+    path('firmware/', views.firmware_status_view, name='firmware-status'),
     path('advisor/', views.advisor_view, name='advisor'),
     path('export/inventory.csv', views.export_inventory_csv, name='export-inventory'),
     path('settings/push-channels/', views.push_channels_status, name='push-channels'),

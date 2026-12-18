@@ -37,7 +37,8 @@ There are no per-make APIs: use the endpoints below and filter by `make`.
 | POST | `/api/activity/<id>/acknowledge/`, `/snooze/`, `/resolve/` | close, snooze (`{"minutes": N}`, 5–1440) or resolve an alert |
 | GET | `/api/advisor/` | Advisor suggestions |
 | GET | `/api/export/inventory.csv` | device list as CSV (`?alerts=true` adds Activity) |
-| GET, POST | `/api/settings/collector/` | read or change settings |
+| GET | `/api/firmware/` | installed and latest firmware per active device (`state`, `latest_version`, `release_url`, `published_at`, `checked_at`) and `updates_available` |
+| GET, POST | `/api/settings/collector/` | read or change settings (includes `firmware_check_enabled`) |
 | GET | `/api/settings/collector/status/` | collector health |
 | POST | `/api/settings/collector/poll/` | run a collection now |
 | POST | `/api/settings/collector/test-telegram/`, `test-discord/`, `test-push/` | send a test alert |

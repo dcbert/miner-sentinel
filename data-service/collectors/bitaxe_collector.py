@@ -332,6 +332,7 @@ class BitAxeCollector:
             'asic_model': system_info.get('ASICModel'),
             'board_version': system_info.get('boardVersion'),
             'version': system_info.get('version'),
+            'device_model': system_info.get('deviceModel'),
             'axe_os_version': system_info.get('axeOSVersion'),
             'idf_version': system_info.get('idfVersion'),
             'running_partition': system_info.get('runningPartition'),

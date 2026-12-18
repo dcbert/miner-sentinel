@@ -167,6 +167,7 @@ export default function SettingsPage() {
     energy_rate: 0.12,
     energy_currency: 'USD',
     show_revenue_stats: true,
+    firmware_check_enabled: true,
   })
   const [collectorStatus, setCollectorStatus] = useState(null)
   const [savingSettings, setSavingSettings] = useState(false)
@@ -240,6 +241,7 @@ export default function SettingsPage() {
           energy_rate: collectorRes.data.energy_rate || 0.12,
           energy_currency: collectorRes.data.energy_currency || 'USD',
           show_revenue_stats: collectorRes.data.show_revenue_stats !== undefined ? collectorRes.data.show_revenue_stats : true,
+          firmware_check_enabled: collectorRes.data.firmware_check_enabled !== undefined ? collectorRes.data.firmware_check_enabled : true,
         }
         setCollectorSettings(loaded)
         setSavedSettings(loaded)
@@ -1262,6 +1264,25 @@ export default function SettingsPage() {
                       updateCollectorSettings({
                         ...collectorSettings,
                         show_revenue_stats: checked,
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="firmware_check_enabled">Check for firmware updates</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Asks api.github.com for the latest release every 12 hours. Turn off to stop these requests. Miners are never updated automatically.
+                    </p>
+                  </div>
+                  <Switch
+                    id="firmware_check_enabled"
+                    checked={collectorSettings.firmware_check_enabled}
+                    onCheckedChange={(checked) =>
+                      updateCollectorSettings({
+                        ...collectorSettings,
+                        firmware_check_enabled: checked,
                       })
                     }
                   />
