@@ -1,3 +1,5 @@
+import MetricChart from '@/components/charts/MetricChart'
+import { formatTempTick } from '@/components/charts/chartUtils'
 import ErrorState from '@/components/feedback/ErrorState'
 import DataFreshness from '@/components/metrics/DataFreshness'
 import SectionHeader from '@/components/layout/SectionHeader'
@@ -17,6 +19,7 @@ import {
   formatEnergy,
   formatHashrate,
   formatMoney,
+  formatAxisDifficulty,
   formatNumber,
   formatPower,
   formatSatsPerKwh,
@@ -24,7 +27,7 @@ import {
   formatTemp,
 } from '@/lib/formatters';
 import { useTimeRange } from '@/lib/TimeRangeContext';
-import { formatRangeWindow, getChartTimeAxisConfig, toAnalyticsParams } from '@/lib/timeRange';
+import { formatRangeWindow, toAnalyticsParams } from '@/lib/timeRange';
 import {
   Activity,
   AlertTriangle,
@@ -42,22 +45,21 @@ import {
   Zap
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis
-} from 'recharts';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+
+const BEST_SHARES_SERIES = [
+  { key: 'bestEver', name: 'Best ever', metric: 'shares', type: 'area', format: formatDifficulty, tickFormat: formatAxisDifficulty },
+  { key: 'bestSession', name: 'Best session', metric: 'shares', dashed: true, format: formatDifficulty },
+]
+
+const POWER_TREND_SERIES = [
+  { key: 'power', name: 'Power', metric: 'power', axis: 'left', format: formatPower },
+  { key: 'temp', name: 'Temperature', metric: 'temperature', axis: 'right', format: (v) => formatTemp(v, 1), tickFormat: formatTempTick },
+]
+
+const EFFICIENCY_SERIES = [
+  { key: 'efficiency', name: 'Efficiency', metric: 'power', type: 'bar', format: (v) => formatEfficiency(v, 'J/TH') },
+]
 
 // Loading skeleton
 function AnalyticsSkeleton() {
@@ -498,7 +500,6 @@ function DeviceComparisonTable({ devices }) {
 
 // Historical Best Shares Chart
 function BestSharesHistoryChart({ dailyBests, rangeLabel, rangeHours = 24 * 30 }) {
-  const timeAxis = getChartTimeAxisConfig(rangeHours)
   if (!dailyBests || dailyBests.length === 0) {
     return (
       <Card>
@@ -561,90 +562,8 @@ function BestSharesHistoryChart({ dailyBests, rangeLabel, rangeHours = 24 * 30 }
         </CardDescription>
       </CardHeader>
       <CardContent className="px-2 sm:px-6">
-        {/* Legend */}
-        <div className="mb-4 flex flex-wrap gap-4 text-xs sm:text-sm">
-          <div className="flex items-center gap-2">
-            <div className="h-0.5 w-4 bg-primary"></div>
-            <span className="text-muted-foreground">Best Ever (All-Time)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-0.5 w-4 bg-primary/60"></div>
-            <span className="text-muted-foreground">Best Session</span>
-          </div>
-        </div>
         <div className="h-64 sm:h-80">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="bestEverGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="bestSessionGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(24, 95%, 53%)" stopOpacity={0.2} />
-                  <stop offset="95%" stopColor="hsl(24, 95%, 53%)" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
-              <XAxis
-                dataKey="date"
-                tickFormatter={timeAxis.tick}
-                minTickGap={timeAxis.minTickGap}
-                interval={timeAxis.interval}
-                className="text-xs"
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tickFormatter={formatDifficulty}
-                className="text-xs"
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (active && payload && payload.length) {
-                    return (
-                      <div className="rounded-lg border bg-background/95 backdrop-blur p-3 shadow-lg">
-                        <div className="text-xs text-muted-foreground mb-2">
-                          {timeAxis.tooltip(payload[0]?.payload?.date)}
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="flex flex-col">
-                            <span className="text-[0.70rem] uppercase text-muted-foreground">Best Ever</span>
-                            <span className="font-bold text-primary">{formatDifficulty(payload[0]?.payload?.bestEver)}</span>
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-[0.70rem] uppercase text-muted-foreground">Best Session</span>
-                            <span className="font-bold text-orange-500">{formatDifficulty(payload[0]?.payload?.bestSession)}</span>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  }
-                  return null
-                }}
-              />
-              {/* Session best area */}
-              <Area
-                type="monotone"
-                dataKey="bestSession"
-                stroke="hsl(24, 95%, 53%)"
-                fill="url(#bestSessionGradient)"
-                strokeWidth={2}
-                name="Best Session"
-              />
-              {/* All-time best area (on top) */}
-              <Area
-                type="monotone"
-                dataKey="bestEver"
-                stroke="var(--primary)"
-                fill="url(#bestEverGradient)"
-                strokeWidth={2}
-                name="Best Ever"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+          <MetricChart data={chartData} series={BEST_SHARES_SERIES} xKey="date" rangeHours={rangeHours} />
         </div>
       </CardContent>
     </Card>
@@ -725,7 +644,6 @@ function TopSharesTable({ topShares }) {
 
 // Power Trend Chart
 function PowerTrendChart({ powerTrend, rangeHours = 24 }) {
-  const timeAxis = getChartTimeAxisConfig(rangeHours)
   if (!powerTrend || powerTrend.length === 0) {
     return (
       <Card>
@@ -760,78 +678,7 @@ function PowerTrendChart({ powerTrend, rangeHours = 24 }) {
       </CardHeader>
       <CardContent>
         <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
-              <XAxis
-                dataKey="time"
-                tickFormatter={timeAxis.tick}
-                minTickGap={timeAxis.minTickGap}
-                interval={timeAxis.interval}
-                className="text-xs"
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                yAxisId="power"
-                orientation="left"
-                className="text-xs"
-                axisLine={false}
-                tickLine={false}
-                tickFormatter={(v) => formatPower(v)}
-              />
-              <YAxis
-                yAxisId="temp"
-                orientation="right"
-                className="text-xs"
-                axisLine={false}
-                tickLine={false}
-                tickFormatter={(v) => `${v}°`}
-              />
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (active && payload && payload.length) {
-                    return (
-                      <div className="rounded-lg border bg-background/95 backdrop-blur p-3 shadow-lg">
-                        <div className="text-xs text-muted-foreground mb-2">
-                          {timeAxis.tooltip(label)}
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="flex flex-col">
-                            <span className="text-[0.70rem] uppercase text-muted-foreground">Power</span>
-                            <span className="font-bold text-chart-1">{formatPower(payload[0]?.value)}</span>
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-[0.70rem] uppercase text-muted-foreground">Temperature</span>
-                            <span className="font-bold text-chart-3">{formatTemp(payload[1]?.value, 1)}</span>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  }
-                  return null
-                }}
-              />
-              <Line
-                yAxisId="power"
-                type="monotone"
-                dataKey="power"
-                stroke="var(--chart-1)"
-                strokeWidth={2}
-                dot={false}
-                name="Power (W)"
-              />
-              <Line
-                yAxisId="temp"
-                type="monotone"
-                dataKey="temp"
-                stroke="var(--chart-3)"
-                strokeWidth={2}
-                dot={false}
-                name="Temp (°C)"
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <MetricChart data={chartData} series={POWER_TREND_SERIES} rangeHours={rangeHours} />
         </div>
       </CardContent>
     </Card>
@@ -874,48 +721,7 @@ function EfficiencyComparisonChart({ devices }) {
       </CardHeader>
       <CardContent className="px-2 sm:px-6">
         <div className="h-56 sm:h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
-              <XAxis
-                dataKey="name"
-                className="text-xs"
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                className="text-xs"
-                axisLine={false}
-                tickLine={false}
-                tickFormatter={(v) => formatEfficiency(v, 'J/TH')}
-              />
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (active && payload && payload.length) {
-                    return (
-                      <div className="rounded-lg border bg-background/95 backdrop-blur p-3 shadow-lg">
-                        <div className="text-xs text-muted-foreground mb-2">
-                          {payload[0]?.payload?.name}
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="flex flex-col">
-                            <span className="text-[0.70rem] uppercase text-muted-foreground">Efficiency</span>
-                            <span className="font-bold text-primary">{formatEfficiency(payload[0]?.value, 'J/TH')}</span>
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-[0.70rem] uppercase text-muted-foreground">Hashrate</span>
-                            <span className="font-bold text-chart-2">{formatHashrate(payload[0]?.payload?.hashrate)}</span>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  }
-                  return null
-                }}
-              />
-              <Bar dataKey="efficiency" fill="var(--primary)" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          <MetricChart data={chartData} series={EFFICIENCY_SERIES} xKey="name" xKind="category" />
         </div>
       </CardContent>
     </Card>

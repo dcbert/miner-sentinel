@@ -19,8 +19,9 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
+import MetricChart from '@/components/charts/MetricChart'
+import { formatTempTick } from '@/components/charts/chartUtils'
 import DeviceControls from '@/components/devices/DeviceControls'
 import MakeBadge, { makeIconPlateClass } from '@/components/devices/MakeBadge'
 import ErrorState from '@/components/feedback/ErrorState'
@@ -49,6 +50,16 @@ import {
 import { useTimeRange } from '@/lib/TimeRangeContext'
 import { formatRangeWindow, getChartTimeAxisConfig, toTimeRangeParams } from '@/lib/timeRange'
 
+const HASHRATE_SERIES = [
+  { key: 'hashrate', name: 'Hashrate', metric: 'hashrate', type: 'area', format: formatHashrate },
+]
+const TEMPERATURE_SERIES = [
+  { key: 'temperature', name: 'Temperature', metric: 'temperature', format: (v) => formatTemp(v, 1), tickFormat: formatTempTick },
+]
+const POWER_SERIES = [
+  { key: 'power', name: 'Power', metric: 'power', format: formatPower },
+]
+
 // ============================================
 // HELPER COMPONENTS
 // ============================================
@@ -56,12 +67,12 @@ import { formatRangeWindow, getChartTimeAxisConfig, toTimeRangeParams } from '@/
 // Info row for detail sections
 function InfoRow({ label, value, mono = false, badge = null }) {
   return (
-    <div className="flex items-center justify-between py-2.5 border-b border-border/50 last:border-0">
-      <span className="text-sm text-muted-foreground">{label}</span>
+    <div className="flex items-center justify-between gap-4 py-2.5 border-b border-border/50 last:border-0">
+      <span className="shrink-0 text-sm text-muted-foreground">{label}</span>
       {badge ? (
         <Badge variant={badge.variant || 'secondary'}>{badge.text}</Badge>
       ) : (
-        <span className={`text-sm font-medium ${mono ? 'font-mono' : ''}`}>{value}</span>
+        <span className={`min-w-0 break-all text-right text-sm font-medium ${mono ? 'font-mono' : ''}`}>{value}</span>
       )}
     </div>
   )
@@ -111,40 +122,6 @@ export default function BitAxeDeviceDetails() {
     const hours = Math.floor(seconds / 3600)
     const minutes = Math.floor((seconds % 3600) / 60)
     return `${hours}h ${minutes}m`
-  }
-
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="rounded-lg border bg-background/95 backdrop-blur p-3 shadow-lg">
-          <div className="text-xs text-muted-foreground mb-2">
-            {timeAxis.tooltip(label)}
-          </div>
-          <div className="space-y-1">
-            {payload.map((entry, index) => (
-              <div key={index} className="flex justify-between items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <div
-                    className="w-3 h-3 rounded-full"
-                    style={{ backgroundColor: entry.color }}
-                  ></div>
-                  <span className="text-[0.70rem] uppercase text-muted-foreground">
-                    {entry.name}
-                  </span>
-                </div>
-                <span className="font-bold" style={{ color: entry.color }}>
-                  {entry.dataKey.includes('hashrate') ? formatHashrate(entry.value) :
-                   entry.dataKey.includes('temperature') ? formatTemp(entry.value, 1) :
-                   entry.dataKey.includes('power') ? formatPower(entry.value) :
-                   formatNumber(entry.value)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )
-    }
-    return null
   }
 
   if (loading && !deviceData) {
@@ -297,7 +274,7 @@ export default function BitAxeDeviceDetails() {
       {/* HERO STATS - Key metrics at a glance */}
       {/* ============================================ */}
       {latest_mining && latest_hardware && (
-        <div className={`grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 ${isOfflineLike ? 'opacity-80' : ''}`}>
+        <div className={`grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 ${isOfflineLike ? 'opacity-80' : ''}`}>
           <MetricCard
             variant="inline"
             icon={Hash}
@@ -416,47 +393,10 @@ export default function BitAxeDeviceDetails() {
               </CardHeader>
               <CardContent>
                 {hashrateChartData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={280}>
-                    <AreaChart data={hashrateChartData}>
-                      <defs>
-                        <linearGradient id="colorHashrateBitaxe" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
-                      <XAxis
-                        dataKey="time"
-                        tickFormatter={timeAxis.tick}
-                        minTickGap={timeAxis.minTickGap}
-                        interval={timeAxis.interval}
-                        className="text-xs"
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        domain={['dataMin - 0.1', 'dataMax + 0.1']}
-                        className="text-xs"
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={(value) => formatHashrate(value)}
-                      />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Area
-                        type="monotone"
-                        dataKey="hashrate"
-                        stroke="#3b82f6"
-                        fillOpacity={1}
-                        fill="url(#colorHashrateBitaxe)"
-                        name="Hashrate (GH/s)"
-                        dot={false}
-                        strokeWidth={2}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                  <MetricChart data={hashrateChartData} series={HASHRATE_SERIES} rangeHours={range.hours} height={280} />
                 ) : (
                   <div className="flex items-center justify-center h-64 text-muted-foreground">
-                    isOfflineLike ? 'No samples in this range (device offline)' : 'No hashrate data available'
+                    {isOfflineLike ? 'No samples in this range (device offline)' : 'No hashrate data available'}
                   </div>
                 )}
               </CardContent>
@@ -474,23 +414,7 @@ export default function BitAxeDeviceDetails() {
               </CardHeader>
               <CardContent>
                 {temperatureChartData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={200}>
-                    <LineChart data={temperatureChartData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
-                      <XAxis
-                        dataKey="time"
-                        tickFormatter={timeAxis.tick}
-                        minTickGap={timeAxis.minTickGap}
-                        interval={timeAxis.interval}
-                        className="text-xs"
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <YAxis domain={['dataMin - 2', 'dataMax + 2']} className="text-xs" axisLine={false} tickLine={false} tickFormatter={(v) => `${v}°`} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Line type="monotone" dataKey="temperature" stroke="#ef4444" strokeWidth={2} name="Temperature" dot={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
+                  <MetricChart data={temperatureChartData} series={TEMPERATURE_SERIES} rangeHours={range.hours} height={200} />
                 ) : (
                   <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">No data</div>
                 )}
@@ -507,23 +431,7 @@ export default function BitAxeDeviceDetails() {
               </CardHeader>
               <CardContent>
                 {temperatureChartData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={200}>
-                    <LineChart data={temperatureChartData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted/30" />
-                      <XAxis
-                        dataKey="time"
-                        tickFormatter={timeAxis.tick}
-                        minTickGap={timeAxis.minTickGap}
-                        interval={timeAxis.interval}
-                        className="text-xs"
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <YAxis domain={['dataMin - 1', 'dataMax + 1']} className="text-xs" axisLine={false} tickLine={false} tickFormatter={(v) => formatPower(v)} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Line type="monotone" dataKey="power" stroke="#f59e0b" strokeWidth={2} name="Power" dot={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
+                  <MetricChart data={temperatureChartData} series={POWER_SERIES} rangeHours={range.hours} height={200} />
                 ) : (
                   <div className="flex items-center justify-center h-48 text-muted-foreground text-sm">No data</div>
                 )}

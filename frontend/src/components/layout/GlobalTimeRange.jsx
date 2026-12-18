@@ -286,7 +286,7 @@ export default function GlobalTimeRange({ className, compact = false }) {
               {formatRangeWindow(range)}
             </p>
             <p className="text-[10px] text-muted-foreground/80 mt-0.5">
-              Custom ranges up to 90 days · absolute from/to sent to the API
+              Custom ranges up to 90 days
             </p>
           </div>
         </div>
