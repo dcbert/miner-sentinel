@@ -397,9 +397,12 @@ class FakeAvalon:
     def _socket_request(self, command, parameter=None):
         temp = 55 + self.mode * 6
         if command == 'estats':
-            return {'MM ID0': f'WORKMODE[{self.mode}] OTemp[{temp}] MPO[{60 + self.mode * 20}] Freq[460]'}
+            return {
+                'STATUS': [{'STATUS': 'S', 'Msg': 'CGMiner stats'}],
+                'STATS': [{'ID': 'AVALON0', 'MM ID0': f'WORKMODE[{self.mode}] OTemp[{temp}] MPO[{60 + self.mode * 20}] Freq[460] GHSspd[{4000 + self.mode * 1000}]'}],
+            }
         if command == 'summary':
-            return {'SUMMARY': [{'MHS 5s': 60000 + self.mode * 20000, 'Accepted': 5, 'Rejected': 0}]}
+            return {'SUMMARY': [{'MHS 5s': 99_000_000, 'MHS 1m': 60000 + self.mode * 20000, 'Accepted': 5, 'Rejected': 0}]}
         raise AssertionError(command)
 
 
@@ -415,6 +418,10 @@ class TestAvalon:
         assert [s['status'] for s in run['steps']] == ['ok', 'ok', 'limit']
         assert dev.mode == 1
         assert run['original'] == {'workmode': 2}
+
+    def test_hashrate_comes_from_chip_speed_not_the_noisy_5s_value(self):
+        sample = AvalonDriver(FakeAvalon()).read_sample()
+        assert sample['hashrate_ghs'] == 6000.0
 
 
 class TestManager:

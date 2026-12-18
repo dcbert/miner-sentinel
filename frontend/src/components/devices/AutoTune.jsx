@@ -94,7 +94,7 @@ function StepTable({ run }) {
               <TableCell>{s.index + 1}</TableCell>
               <TableCell>
                 {describeStep(s)}
-                {best === s.index && (
+                {run.status === 'completed' && best === s.index && (
                   <Badge variant="neutral" className="ml-2">Applied</Badge>
                 )}
               </TableCell>
@@ -193,7 +193,7 @@ export default function AutoTune({ make, deviceId, disabled }) {
   const canRevert = run && ['completed', 'aborted'].includes(run.status) && run.original && Object.keys(run.original).length > 0
 
   return (
-    <Card className="border-border/70 lg:col-span-2">
+    <Card className="min-w-0 border-border/70 lg:col-span-2">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">

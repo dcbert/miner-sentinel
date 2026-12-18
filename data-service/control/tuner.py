@@ -144,7 +144,10 @@ class AvalonDriver:
         return {}
 
     def _stats(self) -> Any:
-        return self.adapter._socket_request('estats')
+        reply = self.adapter._socket_request('estats')
+        if isinstance(reply, dict) and isinstance(reply.get('STATS'), list) and reply['STATS']:
+            return reply['STATS'][0]
+        return reply
 
     def _workmode(self) -> int | None:
         import re
@@ -183,6 +186,12 @@ class AvalonDriver:
         except Exception:  # noqa: BLE001
             return False
 
+    def _speed_ghs(self, stats: Any) -> float | None:
+        # MHS 5s on home Avalons swings by a factor of three between replies; GHSspd is the chips' own steady figure.
+        import re
+        m = re.search(r'(?<!\w)GHSspd\[([\d.]+)\]', self.parser._estats_text(stats))
+        return float(m.group(1)) if m else None
+
     def read_sample(self) -> dict[str, Any]:
         summary = self.adapter._socket_request('summary')
         row = (summary.get('SUMMARY') or [{}])[0] if isinstance(summary, dict) else {}
@@ -193,7 +202,7 @@ class AvalonDriver:
         if not temp:
             raise RuntimeError('no temperature in reply')
         return {
-            'hashrate_ghs': self.parser._parse_hashrate_mhs(row.get('MHS 5s', 0)),
+            'hashrate_ghs': self._speed_ghs(stats) or self.parser._parse_hashrate_mhs(row.get('MHS 1m', 0)),
             'power_w': self.parser._parse_power_from_stats(stats),
             'temp_c': temp,
             'vr_temp_c': None,
@@ -325,7 +334,7 @@ class Tuner:
             eff = step.get('efficiency_j_th')
             return (
                 f"Step {step['index'] + 1} {step['label']}: {step['hashrate_ghs']:.1f} GH/s, "
-                f"{step['power_w']:.1f} W, {step['temp_c']:.1f} C"
+                f"{step['power_w']:.1f} W, {step['temp_c']:.1f} °C"
                 + (f", {eff:.1f} J/TH" if eff else '')
             )
         return f"Step {step['index'] + 1} {step['label']} stopped ({step['status']}): {step.get('reason')}"
@@ -345,10 +354,10 @@ class Tuner:
     def _check_limits(self, sample: dict[str, Any]) -> None:
         lim = self.limits
         if sample['temp_c'] >= lim['max_temp_c']:
-            raise LimitBreach(f"chip temperature {sample['temp_c']:.1f} C reached the limit of {lim['max_temp_c']:g} C")
+            raise LimitBreach(f"chip temperature {sample['temp_c']:.1f} °C reached the limit of {lim['max_temp_c']:g} °C")
         vr = sample.get('vr_temp_c')
         if vr is not None and vr >= lim['max_vr_temp_c']:
-            raise LimitBreach(f"VR temperature {vr:.1f} C reached the limit of {lim['max_vr_temp_c']:g} C")
+            raise LimitBreach(f"VR temperature {vr:.1f} °C reached the limit of {lim['max_vr_temp_c']:g} °C")
         mp = lim.get('max_power_w')
         if mp and sample['power_w'] > mp:
             raise LimitBreach(f"power {sample['power_w']:.1f} W is above the limit of {mp:g} W")

@@ -285,7 +285,7 @@ export default function DeviceControls({ make, deviceId, device }) {
         </Card>
       )}
 
-      <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         {c.reboot && (
           <Card className="border-border/70">
             <CardHeader className="pb-2">
@@ -396,7 +396,6 @@ export default function DeviceControls({ make, deviceId, device }) {
                   value={frequency}
                   onChange={setFrequency}
                   disabled={disabled}
-                  hint={limits.default_frequency ? `Stock: ${limits.default_frequency} MHz` : undefined}
                 />
               )}
               <div className="flex flex-wrap gap-2">
@@ -466,7 +465,6 @@ export default function DeviceControls({ make, deviceId, device }) {
                   value={voltageMv}
                   onChange={setVoltageMv}
                   disabled={disabled}
-                  hint={limits.default_voltage ? `Stock: ${limits.default_voltage} mV` : undefined}
                 />
               )}
               <Button

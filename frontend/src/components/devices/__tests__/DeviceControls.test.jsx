@@ -102,6 +102,19 @@ describe('AutoTune card', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/devices/bitaxe/b1/tune/revert/'))
   })
 
+  it('does not mark a step as applied after a revert', async () => {
+    tune = {
+      status: 'reverted',
+      original: { frequency: 525, voltage: 1100 },
+      result: { best_index: 0 },
+      restored: true,
+      steps: [{ index: 0, status: 'ok', frequency: 525, voltage: 1150, hashrate_ghs: 1000, power_w: 14, temp_c: 55, vr_temp_c: 60 }],
+    }
+    mockApi({ autotune: true })
+    render(<DeviceControls make="bitaxe" deviceId="b1" device={ONLINE} />)
+    expect(await screen.findByTestId('tune-step-0')).not.toHaveTextContent('Applied')
+  })
+
   it('offers cancel while a run is active', async () => {
     tune = { status: 'running', original: { workmode: 2 }, steps: [], result: {} }
     mockApi({ autotune: true })
