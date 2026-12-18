@@ -323,7 +323,8 @@ export default function MiningDashboard() {
   }))
 
   // Calculate totals for summary
-  const totalDevices = devices.length
+  const enabledDevices = devices.filter((d) => !getDeviceAvailability(d).isDisabled).length
+  const disabledDevices = devices.length - enabledDevices
   const activeDevices = devices.filter((d) => isDeviceOnline(d)).length
   const allMiningStats = getAllMiningStats()
   const allHardwareStats = getAllHardwareStats()
@@ -459,11 +460,16 @@ export default function MiningDashboard() {
           />
           <MetricCard
             label="Active Devices"
-            value={`${activeDevices}/${totalDevices}`}
+            value={`${activeDevices} of ${enabledDevices}`}
             subtitle={
-              Object.entries(devicesByMake)
-                .map(([make, list]) => `${list.length} ${makeLabel(make)}`)
-                .join(', ') || 'No devices'
+              [
+                Object.entries(devicesByMake)
+                  .map(([make, list]) => `${list.length} ${makeLabel(make)}`)
+                  .join(', ') || 'No devices',
+                disabledDevices > 0 ? `${disabledDevices} disabled` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
             }
             icon={Monitor}
           />
