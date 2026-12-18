@@ -1059,30 +1059,23 @@ def advisor_view(request):
                 ],
             })
 
-        if device.make == 'avalon' and caps.get('workmode') and not offline:
-            suggestions.append({
-                'priority': 80,
-                'kind': 'avalon_workmode',
-                'title': f'{device.name}: Avalon workmode',
-                'detail': 'Switch Low / Mid / High power preset',
-                'device': {'make': device.make, 'device_id': device.device_id, 'name': device.name},
-                'actions': [
-                    {'label': 'Low', 'control': {'action': 'workmode', 'params': {'mode': 0}}, 'confirm': True},
-                    {'label': 'Mid', 'control': {'action': 'workmode', 'params': {'mode': 1}}, 'confirm': True},
-                    {'label': 'High', 'control': {'action': 'workmode', 'params': {'mode': 2}}, 'confirm': True},
-                ],
-            })
-
     settings = CollectorSettings.get_settings()
-    if not settings.telegram_enabled and not settings.discord_enabled:
+    channels_on = (
+        settings.telegram_enabled,
+        settings.discord_enabled,
+        settings.ntfy_enabled,
+        settings.gotify_enabled,
+        settings.webhook_enabled,
+    )
+    if not any(channels_on):
         suggestions.append({
             'priority': 50,
             'kind': 'alerts_not_configured',
             'title': 'Alerts not configured',
-            'detail': 'Enable Telegram or Discord in Settings → Notifications',
+            'detail': 'Enable a notification channel in Settings → Notifications',
             'device': None,
             'actions': [],
-            'href': '/settings',
+            'href': '/settings?tab=notifications',
         })
 
     suggestions.sort(key=lambda s: s['priority'])

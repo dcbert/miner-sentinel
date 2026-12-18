@@ -3,18 +3,17 @@
  */
 import {
   AlertTriangle,
+  ChevronDown,
   Lightbulb,
   Loader2,
-  Sparkles,
   Thermometer,
   WifiOff,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -46,6 +45,7 @@ export default function AdvisorPanel() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(null)
   const [confirm, setConfirm] = useState(null)
+  const [expanded, setExpanded] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -91,42 +91,26 @@ export default function AdvisorPanel() {
   }
 
   if (!suggestions.length) {
-    return (
-      <Card className="border-dashed border-border/70 bg-muted/20">
-        <CardContent className="flex items-center gap-3 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <div>
-            <p className="text-sm font-medium">Advisor has nothing urgent</p>
-            <p className="text-xs text-muted-foreground">
-              Suggestions appear here when devices need a reboot, cooler fans, or other attention.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    )
+    return null
   }
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-              <Lightbulb className="h-4 w-4 text-amber-500 sm:h-5 sm:w-5" />
-              Advisor
-            </CardTitle>
-            <CardDescription className="mt-1">
-              Prioritized next actions · {suggestions.length} suggestion
-              {suggestions.length === 1 ? '' : 's'}
-            </CardDescription>
-          </div>
-          <Badge variant="secondary" className="shrink-0">
-            {suggestions.length}
-          </Badge>
-        </div>
-      </CardHeader>
+      <button
+        type="button"
+        className="flex w-full items-center gap-2 px-4 py-3 text-left"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+      >
+        <Lightbulb className="h-4 w-4 text-amber-500" />
+        <span className="flex-1 text-sm font-medium">
+          {suggestions.length} suggestion{suggestions.length === 1 ? '' : 's'}
+        </span>
+        <ChevronDown
+          className={cn('h-4 w-4 text-muted-foreground transition-transform', expanded && 'rotate-180')}
+        />
+      </button>
+      {expanded && (
       <CardContent className="space-y-2.5">
         {suggestions.slice(0, 6).map((s, idx) => {
           const meta = kindMeta(s.kind)
@@ -196,6 +180,7 @@ export default function AdvisorPanel() {
           )
         })}
       </CardContent>
+      )}
 
       <Dialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)}>
         <DialogContent onClose={() => setConfirm(null)}>

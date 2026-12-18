@@ -5,7 +5,7 @@ from io import StringIO
 from unittest.mock import MagicMock, patch
 
 import pytest
-from api.models import AlertEvent, Device, DeviceHardwareStats
+from api.models import AlertEvent, CollectorSettings, Device, DeviceHardwareStats
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.utils import timezone
@@ -156,6 +156,23 @@ class TestAdvisorAndExport:
         mine = [s for s in resp.data['suggestions'] if (s.get('device') or {}).get('device_id') == 'bitaxe-offline']
         assert [s['kind'] for s in mine] == ['device_offline']
         assert mine[0]['actions'] == []
+
+    def test_advisor_has_no_workmode_rows(self, auth_client, online_avalon):
+        resp = auth_client.get('/api/advisor/')
+        assert 'avalon_workmode' not in [s['kind'] for s in resp.data['suggestions']]
+
+    @pytest.mark.parametrize('field', [
+        'telegram_enabled', 'discord_enabled', 'ntfy_enabled', 'gotify_enabled', 'webhook_enabled',
+    ])
+    def test_alerts_check_counts_every_channel(self, auth_client, field):
+        def kinds():
+            resp = auth_client.get('/api/advisor/')
+            return [s['kind'] for s in resp.data['suggestions']]
+
+        CollectorSettings.get_settings()
+        assert 'alerts_not_configured' in kinds()
+        CollectorSettings.objects.update(**{field: True})
+        assert 'alerts_not_configured' not in kinds()
 
     def test_export_csv(self, auth_client, online_bitaxe):
         resp = auth_client.get('/api/export/inventory.csv')
