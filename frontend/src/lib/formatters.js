@@ -118,6 +118,21 @@ export const formatPercent = (value, decimals = 1) => {
 }
 
 /**
+ * Odds as "1 in 7,002,398 per block" instead of a tiny percentage.
+ * @param {number} probability chance in 0..1
+ * @param {string} [period] suffix such as "per block" or "per day"
+ */
+export const formatOdds = (probability, period = '') => {
+  if (isMissing(probability)) return MISSING
+  const p = Number(probability)
+  if (p <= 0) return MISSING
+  const suffix = period ? ` ${period}` : ''
+  if (p >= 1) return `Certain${suffix}`
+  const n = Math.max(2, Math.round(1 / p))
+  return `1 in ${n.toLocaleString('en-US')}${suffix}`
+}
+
+/**
  * @param {number} value
  * @param {string} [currency] ISO 4217 code
  * @param {{ decimals?: number, signed?: boolean, locale?: string }} [options]

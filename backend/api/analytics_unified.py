@@ -507,6 +507,8 @@ def detailed_analytics(request):
             device_power_data.append({
                 'device_name': device.name,
                 'device_type': _make_label(device.make),
+                'make': device.make,
+                'device_id': device.device_id,
                 'power_watts': round(power, 1),
                 'hashrate_ghs': round(hashrate, 2),
                 'efficiency_w_per_gh': round(power / hashrate, 2) if hashrate > 0 else 0,
@@ -650,6 +652,7 @@ def detailed_analytics(request):
             'difficulty_formatted': _format_difficulty(share['best_difficulty']),
             'device_name': share['device__name'],
             'device_type': _make_label(share['device__make']),
+            'make': share['device__make'],
             'timestamp': share['first_timestamp'].isoformat() if share['first_timestamp'] else None,
             'hashrate_at_time': round(share['hashrate'] or 0, 2),
         })
@@ -764,6 +767,8 @@ def detailed_analytics(request):
             device_stats.append({
                 'device_name': device.name,
                 'device_type': _make_label(device.make),
+                'make': device.make,
+                'device_id': device.device_id,
                 'is_active': device.is_active,
                 'last_seen_at': device.last_seen_at,
                 'error_message': device.error_message,
