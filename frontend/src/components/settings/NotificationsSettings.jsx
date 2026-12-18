@@ -1,5 +1,5 @@
 /**
- * Notifications management UI: channels (Telegram / Discord) + per-event rules.
+ * Alerts settings UI: delivery channels + per-event rules.
  */
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import StatusBadge from '@/components/status/StatusBadge'
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import api from '@/lib/api'
+import { CHANNEL_LABELS, channelsReady as getChannelsReady, minutesToPolls, pollsToMinutes } from '@/lib/settings'
 import {
   AlertTriangle,
   Award,
@@ -32,6 +33,30 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+
+// Rules store polls; the UI shows minutes using the poll interval
+function MinutesInput({ id, polls, intervalMinutes, minPolls, maxPolls, onPollsChange }) {
+  const [draft, setDraft] = useState(null)
+  const minutes = pollsToMinutes(polls, intervalMinutes)
+  return (
+    <Input
+      id={id}
+      type="number"
+      min={minPolls * intervalMinutes}
+      max={maxPolls * intervalMinutes}
+      step={intervalMinutes}
+      value={draft ?? minutes}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        const value = parseFloat(e.target.value)
+        if (Number.isFinite(value) && value > 0) {
+          onPollsChange(minutesToPolls(value, intervalMinutes, { min: minPolls, max: maxPolls }))
+        }
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  )
+}
 
 const ALERT_META = {
   device_offline: {
@@ -99,12 +124,7 @@ const ALERT_ORDER = [
   'best_difficulty',
 ]
 
-export default function NotificationsSettings({
-  settings,
-  setSettings,
-  onSave,
-  saving,
-}) {
+export default function NotificationsSettings({ settings, setSettings }) {
   const [showTelegramToken, setShowTelegramToken] = useState(false)
   const [showDiscordWebhook, setShowDiscordWebhook] = useState(false)
   const [testing, setTesting] = useState(null) // 'telegram' | 'discord' | 'ntfy' | 'gotify' | 'webhook'
@@ -120,30 +140,9 @@ export default function NotificationsSettings({
     [rules],
   )
 
-  const channelsReady = useMemo(() => {
-    const tg =
-      settings.telegram_enabled &&
-      (settings.telegram_bot_token_configured || settings.telegram_bot_token) &&
-      settings.telegram_chat_id
-    const dc =
-      settings.discord_enabled &&
-      (settings.discord_webhook_url_configured || settings.discord_webhook_url)
-    const ntfy = settings.ntfy_enabled && !!(settings.ntfy_url || '').trim()
-    const gotify =
-      settings.gotify_enabled &&
-      !!(settings.gotify_url || '').trim() &&
-      (settings.gotify_token_configured || settings.gotify_token)
-    const webhook =
-      settings.webhook_enabled &&
-      (settings.webhook_url_configured || settings.webhook_url)
-    return {
-      telegram: !!tg,
-      discord: !!dc,
-      ntfy: !!ntfy,
-      gotify: !!gotify,
-      webhook: !!webhook,
-    }
-  }, [settings])
+  const channelsReady = useMemo(() => getChannelsReady(settings), [settings])
+  const noChannel = !Object.values(channelsReady).some(Boolean)
+  const intervalMinutes = settings.polling_interval_minutes || 2
 
   const updateRule = (key, patch) => {
     setSettings({
@@ -218,17 +217,19 @@ export default function NotificationsSettings({
     }
   }
 
-  const channelLabel = (ch) =>
-    ({
-      telegram: 'Telegram',
-      discord: 'Discord',
-      ntfy: 'ntfy',
-      gotify: 'Gotify',
-      webhook: 'Webhook',
-    }[ch] || ch)
+  const channelLabel = (ch) => CHANNEL_LABELS[ch] || ch
 
   return (
     <div className="space-y-6">
+      {noChannel && (
+        <Alert className="border-status-warning/50 bg-status-warning/10">
+          <AlertTriangle className="h-4 w-4 text-status-warning-fg" />
+          <AlertDescription className="text-status-warning-fg">
+            No channel is on. Alerts are only saved in Activity.
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Overview strip */}
       <Card className="border-border/80">
         <CardContent className="pt-6">
@@ -238,7 +239,7 @@ export default function NotificationsSettings({
                 <Bell className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <h2 className="text-base font-semibold tracking-tight">Notifications</h2>
+                <h2 className="text-base font-semibold tracking-tight">Alerts</h2>
                 <p className="text-sm text-muted-foreground mt-0.5 max-w-xl">
                   Choose delivery channels and which fleet events should alert you.
                   Secrets stay on the server; leave token fields blank to keep existing values.
@@ -246,9 +247,15 @@ export default function NotificationsSettings({
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="outline" className="font-normal">
-                {enabledCount}/{ALERT_ORDER.length} alerts on
-              </Badge>
+              {noChannel ? (
+                <StatusBadge status="warning">
+                  {enabledCount}/{ALERT_ORDER.length} alerts on, none delivered
+                </StatusBadge>
+              ) : (
+                <Badge variant="outline" className="font-normal">
+                  {enabledCount}/{ALERT_ORDER.length} alerts on
+                </Badge>
+              )}
               <StatusBadge status={channelsReady.telegram ? 'ok' : 'disabled'}>
                 Telegram {channelsReady.telegram ? 'ready' : 'off'}
               </StatusBadge>
@@ -257,6 +264,12 @@ export default function NotificationsSettings({
               </StatusBadge>
               <StatusBadge status={channelsReady.ntfy ? 'ok' : 'disabled'}>
                 ntfy {channelsReady.ntfy ? 'ready' : 'off'}
+              </StatusBadge>
+              <StatusBadge status={channelsReady.gotify ? 'ok' : 'disabled'}>
+                Gotify {channelsReady.gotify ? 'ready' : 'off'}
+              </StatusBadge>
+              <StatusBadge status={channelsReady.webhook ? 'ok' : 'disabled'}>
+                Webhook {channelsReady.webhook ? 'ready' : 'off'}
               </StatusBadge>
             </div>
           </div>
@@ -793,8 +806,7 @@ id="quiet-re-alert"
         <CardHeader>
           <CardTitle className="text-base">Alert events</CardTitle>
           <CardDescription>
-            Defaults match previous MinerSentinel behavior. Turn individual events off or
-            tune thresholds without touching channel credentials.
+            Turn individual events off or tune thresholds without touching channel credentials.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -840,21 +852,17 @@ id="quiet-re-alert"
                 {key === 'hashrate_stagnation' && rule.enabled && (
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 pl-0 sm:pl-11">
                     <div className="space-y-1.5">
-                      <Label htmlFor={`rule-${key}-flat-polls-before-alert`} className="text-xs">Flat polls before alert</Label>
-                      <Input
-id={`rule-${key}-flat-polls-before-alert`}
-                        type="number"
-                        min={2}
-                        max={20}
-                        value={rule.threshold_collections ?? 3}
-                        onChange={(e) =>
-                          updateRule(key, {
-                            threshold_collections: parseInt(e.target.value, 10) || 3,
-                          })
-                        }
+                      <Label htmlFor={`rule-${key}-flat-minutes-before-alert`} className="text-xs">Flat for (minutes)</Label>
+                      <MinutesInput
+                        id={`rule-${key}-flat-minutes-before-alert`}
+                        polls={rule.threshold_collections ?? 3}
+                        intervalMinutes={intervalMinutes}
+                        minPolls={2}
+                        maxPolls={20}
+                        onPollsChange={(polls) => updateRule(key, { threshold_collections: polls })}
                       />
                       <p className="text-[10px] text-muted-foreground">
-                        How many consecutive identical samples trigger the alert (2–20)
+                        Alert when the hashrate stays unchanged for this long
                       </p>
                     </div>
                     <div className="space-y-1.5">
@@ -918,18 +926,14 @@ id={`rule-${key}-threshold-c`}
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor={`rule-${key}-duration-polls`} className="text-xs">Duration (polls)</Label>
-                      <Input
-id={`rule-${key}-duration-polls`}
-                        type="number"
-                        min={1}
-                        max={20}
-                        value={rule.duration_polls ?? 2}
-                        onChange={(e) =>
-                          updateRule(key, {
-                            duration_polls: parseInt(e.target.value, 10) || 2,
-                          })
-                        }
+                      <Label htmlFor={`rule-${key}-duration-minutes`} className="text-xs">Duration (minutes)</Label>
+                      <MinutesInput
+                        id={`rule-${key}-duration-minutes`}
+                        polls={rule.duration_polls ?? 2}
+                        intervalMinutes={intervalMinutes}
+                        minPolls={1}
+                        maxPolls={20}
+                        onPollsChange={(polls) => updateRule(key, { duration_polls: polls })}
                       />
                     </div>
                   </div>
@@ -983,7 +987,7 @@ id={`rule-${key}-stale-after-minutes`}
         </CardContent>
       </Card>
 
-      <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+      <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-start">
         <Button
           type="button"
           variant="outline"
@@ -1004,16 +1008,6 @@ id={`rule-${key}-stale-after-minutes`}
         >
           <RefreshCw className="h-4 w-4 mr-2" />
           Reset alerts to defaults
-        </Button>
-        <Button type="button" onClick={onSave} disabled={saving}>
-          {saving ? (
-            <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              Saving…
-            </>
-          ) : (
-            'Save notification settings'
-          )}
         </Button>
       </div>
     </div>

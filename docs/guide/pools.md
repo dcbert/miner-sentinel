@@ -1,6 +1,6 @@
 # Pools
 
-MinerSentinel reads statistics from **one solo pool** at a time, the one selected in **Settings → Data Collector → Mining Pool**. It is fetched in every collection cycle, on the same interval as your miners. If no address is set for the selected pool, the pool is skipped.
+MinerSentinel reads statistics from **one solo pool** at a time, the one selected in **Settings → Pool**. It is fetched in every collection cycle, on the same interval as your miners. If no address is set for the selected pool, the pool is skipped.
 
 | Pool | What you enter | Default API address | Windows shown |
 |---|---|---|---|

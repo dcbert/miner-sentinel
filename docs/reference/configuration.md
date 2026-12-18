@@ -2,7 +2,9 @@
 
 Most settings live in the app (**Settings**) and are stored in the database. A few are environment variables, set in `.env` for Docker.
 
-## In the app: Settings → Data Collector
+## In the app: Settings
+
+Settings has six tabs: Devices, Pool, Alerts, Data & costs, Appearance and About. Each tab has its own address, for example `/settings?tab=pool`. A tab with unsaved changes shows a Save / Discard bar at the bottom. The values below are on **Pool** and **Data & costs**.
 
 | Setting | Default | Range |
 |---|---|---|
@@ -17,7 +19,7 @@ Most settings live in the app (**Settings**) and are stored in the database. A f
 
 Changes apply on the next poll, or within 2 minutes.
 
-Notification channels, rules, re-alert interval and quiet hours are in **Settings → Notifications**, see [Alerts](../guide/alerts).
+Notification channels, rules, re-alert interval and quiet hours are in **Settings → Alerts**, see [Alerts](../guide/alerts). Rule durations are shown in minutes, based on the polling interval.
 
 ## Environment variables (Docker)
 

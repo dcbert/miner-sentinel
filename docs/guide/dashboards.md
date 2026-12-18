@@ -23,7 +23,7 @@ Use the **Range** control at the top (1h, 6h, 24h, 7d, 30d, 90d or custom; defau
 
 ![Analytics dashboard](../images/analytics-dashboard.png)
 
-Tabs: Predictions, Solo, Energy, Costs, Devices. Set your electricity price and currency in **Settings → Data Collector** so Energy and Costs are right.
+Tabs: Predictions, Solo, Energy, Costs, Devices. Set your electricity price and currency in **Settings → Data & costs** so Energy and Costs are right.
 
 ## Device page
 

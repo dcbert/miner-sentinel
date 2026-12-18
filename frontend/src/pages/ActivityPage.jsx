@@ -15,6 +15,7 @@ import {
   sortBySeverity,
 } from '@/lib/activity'
 import api from '@/lib/api'
+import { activeChannelNames } from '@/lib/settings'
 import { cn } from '@/lib/utils'
 import { formatRelativeTime } from '@/lib/formatters'
 import {
@@ -42,6 +43,7 @@ export default function ActivityPage() {
   const [error, setError] = useState(null)
   const [filter, setFilter] = useState('problems')
   const [acting, setActing] = useState(null)
+  const [channels, setChannels] = useState(null)
 
   const active = FILTERS.find((f) => f.id === filter) || FILTERS[0]
 
@@ -64,6 +66,13 @@ export default function ActivityPage() {
       setLoading(false)
     }
   }, [active.open, active.kind])
+
+  useEffect(() => {
+    api
+      .get('/api/settings/collector/')
+      .then((res) => setChannels(activeChannelNames(res.data || {})))
+      .catch(() => setChannels(null))
+  }, [])
 
   useEffect(() => {
     setLoading(true)
@@ -114,7 +123,15 @@ export default function ActivityPage() {
             {openCount === 0
               ? 'No issues need attention right now'
               : `${openCount} issue${openCount === 1 ? '' : 's'} need${openCount === 1 ? 's' : ''} attention`}
-            <span className="text-muted-foreground/70"> · synced with Telegram / Discord / ntfy</span>
+            {channels?.length === 0 && (
+              <span className="text-status-warning-fg">
+                {' '}
+                · No channel is on. Alerts are only saved in Activity.
+              </span>
+            )}
+            {channels?.length > 0 && (
+              <span className="text-muted-foreground/70"> · sent to {channels.join(', ')}</span>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

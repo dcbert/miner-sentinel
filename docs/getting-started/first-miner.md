@@ -40,7 +40,7 @@ An NMAxe is found and labelled as a Bitaxe; both use the same API. A NerdNOS is 
 
 ## See the first data
 
-MinerSentinel reloads its list of miners on a schedule. To see data right away, open **Settings → Data Collector** and click **Trigger Manual Poll**. The miner then appears on **Overview** and **Mining** with its hashrate and hardware values.
+MinerSentinel reloads its list of miners on a schedule. To see data right away, open **Settings → Data & costs** and click **Trigger Manual Poll**. The miner then appears on **Overview** and **Mining** with its hashrate and hardware values.
 
 If a value stays at 0 or the miner shows as offline, see [Troubleshooting](../troubleshooting).
 

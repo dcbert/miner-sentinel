@@ -16,4 +16,4 @@ Umbrel installs new versions from the App Store. On every start the app applies 
 
 ## Alerts on Umbrel
 
-ntfy is the easiest alert channel on Umbrel: install the ntfy app (or use ntfy.sh), then paste the topic URL in **Settings → Notifications**. See [Alerts](../guide/alerts).
+ntfy is the easiest alert channel on Umbrel: install the ntfy app (or use ntfy.sh), then paste the topic URL in **Settings → Alerts**. See [Alerts](../guide/alerts).

@@ -1,6 +1,6 @@
 # Alerts
 
-Set up channels and rules in **Settings → Notifications**. Every alert is also written to [Activity](./activity), with or without a channel.
+Set up channels and rules in **Settings → Alerts**. Every alert is also written to [Activity](./activity), with or without a channel.
 
 ## Channels
 

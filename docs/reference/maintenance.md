@@ -6,7 +6,7 @@ Everything is in the PostgreSQL database: the `postgres_data` Docker volume, or 
 
 ## Retention
 
-A daily job deletes metrics older than **Metrics retention** (default 90 days) and resolved Activity entries older than **Alert retention** (default: keep). Open alerts are never deleted. Set both in **Settings → Data Collector**.
+A daily job deletes metrics older than **Metrics retention** (default 90 days) and resolved Activity entries older than **Alert retention** (default: keep). Open alerts are never deleted. Set both in **Settings → Data & costs**.
 
 Run it by hand, with a dry run first:
 
