@@ -81,6 +81,9 @@ class FakeAxe:
         }
 
 
+NOT_NULL_FIELDS = ('status', 'goal', 'limits', 'timing', 'original', 'steps', 'result', 'error')
+
+
 class FakeStore:
     def __init__(self):
         self.runs = {}
@@ -96,6 +99,8 @@ class FakeStore:
         return rid
 
     def update(self, run_id, finished=False, **fields):
+        for key in NOT_NULL_FIELDS:
+            assert fields.get(key, '') is not None, f'{key} is NOT NULL in tuning_runs'
         if run_id in self.runs:
             self.runs[run_id].update(fields)
 

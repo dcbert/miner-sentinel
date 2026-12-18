@@ -70,6 +70,8 @@ class PgTuneStore:
         for key, value in fields.items():
             if key not in UPDATABLE:
                 raise ValueError(f'unknown field {key}')
+            if key == 'error' and value is None:
+                value = ''
             sets.append(f'{key} = %s')
             args.append(Json(value) if key in JSON_FIELDS else value)
         sets.append('updated_at = now()')

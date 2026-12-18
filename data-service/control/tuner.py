@@ -290,7 +290,7 @@ class Tuner:
                 elif restored:
                     msg += '. Original settings restored'
             self.store.update(
-                self.run_id, status=status, error=error, restored=restored, finished=True,
+                self.run_id, status=status, error=error or '', restored=restored, finished=True,
             )
             self._log(
                 'tune_finished', 'info' if status == 'completed' and restored is not False else 'warn',
