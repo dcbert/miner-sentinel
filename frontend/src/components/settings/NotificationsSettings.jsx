@@ -338,6 +338,7 @@ export default function NotificationsSettings({
                     size="icon"
                     onClick={() => setShowTelegramToken(true)}
                     title="Change token"
+                    aria-label="Change Telegram bot token"
                   >
                     <Edit className="h-4 w-4" />
                   </Button>
@@ -373,6 +374,7 @@ export default function NotificationsSettings({
                         setShowTelegramToken(false)
                         setSettings({ ...settings, telegram_bot_token: '' })
                       }}
+                      aria-label="Keep existing Telegram bot token"
                     >
                       <EyeOff className="h-4 w-4" />
                     </Button>
@@ -454,6 +456,7 @@ export default function NotificationsSettings({
                     variant="outline"
                     size="icon"
                     onClick={() => setShowDiscordWebhook(true)}
+                    aria-label="Change Discord webhook"
                     title="Change webhook"
                   >
                     <Edit className="h-4 w-4" />
@@ -490,6 +493,7 @@ export default function NotificationsSettings({
                         setShowDiscordWebhook(false)
                         setSettings({ ...settings, discord_webhook_url: '' })
                       }}
+                      aria-label="Keep existing Discord webhook"
                     >
                       <EyeOff className="h-4 w-4" />
                     </Button>
@@ -561,7 +565,7 @@ export default function NotificationsSettings({
                       Configured
                     </Badge>
                   </div>
-                  <Button type="button" variant="outline" size="icon" onClick={() => setShowNtfyToken(true)}>
+                  <Button type="button" variant="outline" size="icon" onClick={() => setShowNtfyToken(true)} aria-label="Change ntfy token">
                     <Edit className="h-4 w-4" />
                   </Button>
                   <Button
@@ -638,7 +642,7 @@ export default function NotificationsSettings({
                       Configured
                     </Badge>
                   </div>
-                  <Button type="button" variant="outline" size="icon" onClick={() => setShowGotifyToken(true)}>
+                  <Button type="button" variant="outline" size="icon" onClick={() => setShowGotifyToken(true)} aria-label="Change Gotify token">
                     <Edit className="h-4 w-4" />
                   </Button>
                   <Button
@@ -706,7 +710,7 @@ export default function NotificationsSettings({
                       Configured
                     </Badge>
                   </div>
-                  <Button type="button" variant="outline" size="icon" onClick={() => setShowWebhookUrl(true)}>
+                  <Button type="button" variant="outline" size="icon" onClick={() => setShowWebhookUrl(true)} aria-label="Change webhook URL">
                     <Edit className="h-4 w-4" />
                   </Button>
                   <Button
@@ -775,8 +779,9 @@ export default function NotificationsSettings({
             className={`grid gap-3 sm:grid-cols-3 ${settings.quiet_hours_enabled ? '' : 'opacity-50'}`}
           >
             <div className="space-y-1.5">
-              <Label className="text-xs">Start (HH:MM)</Label>
+              <Label htmlFor="quiet-start" className="text-xs">Start (HH:MM)</Label>
               <Input
+id="quiet-start"
                 value={settings.quiet_hours_start || '22:00'}
                 disabled={!settings.quiet_hours_enabled}
                 onChange={(e) =>
@@ -785,8 +790,9 @@ export default function NotificationsSettings({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">End (HH:MM)</Label>
+              <Label htmlFor="quiet-end" className="text-xs">End (HH:MM)</Label>
               <Input
+id="quiet-end"
                 value={settings.quiet_hours_end || '07:00'}
                 disabled={!settings.quiet_hours_enabled}
                 onChange={(e) =>
@@ -795,8 +801,9 @@ export default function NotificationsSettings({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Re-alert (minutes)</Label>
+              <Label htmlFor="quiet-re-alert" className="text-xs">Re-alert (minutes)</Label>
               <Input
+id="quiet-re-alert"
                 type="number"
                 min={5}
                 max={1440}
@@ -865,8 +872,9 @@ export default function NotificationsSettings({
                 {key === 'hashrate_stagnation' && rule.enabled && (
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 pl-0 sm:pl-11">
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Flat polls before alert</Label>
+                      <Label htmlFor={`rule-${key}-flat-polls-before-alert`} className="text-xs">Flat polls before alert</Label>
                       <Input
+id={`rule-${key}-flat-polls-before-alert`}
                         type="number"
                         min={2}
                         max={20}
@@ -882,8 +890,9 @@ export default function NotificationsSettings({
                       </p>
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Tolerance (GH/s)</Label>
+                      <Label htmlFor={`rule-${key}-tolerance-gh-s`} className="text-xs">Tolerance (GH/s)</Label>
                       <Input
+id={`rule-${key}-tolerance-gh-s`}
                         type="number"
                         min={0}
                         step={0.01}
@@ -903,8 +912,9 @@ export default function NotificationsSettings({
 
                 {key === 'best_difficulty' && rule.enabled && (
                   <div className="mt-4 max-w-xs pl-0 sm:pl-11 space-y-1.5">
-                    <Label className="text-xs">Min improvement %</Label>
+                    <Label htmlFor={`rule-${key}-min-improvement`} className="text-xs">Min improvement %</Label>
                     <Input
+id={`rule-${key}-min-improvement`}
                       type="number"
                       min={0}
                       max={100}
@@ -925,8 +935,9 @@ export default function NotificationsSettings({
                 {key === 'temperature_high' && rule.enabled && (
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 pl-0 sm:pl-11">
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Threshold (°C)</Label>
+                      <Label htmlFor={`rule-${key}-threshold-c`} className="text-xs">Threshold (°C)</Label>
                       <Input
+id={`rule-${key}-threshold-c`}
                         type="number"
                         min={40}
                         max={120}
@@ -939,8 +950,9 @@ export default function NotificationsSettings({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Duration (polls)</Label>
+                      <Label htmlFor={`rule-${key}-duration-polls`} className="text-xs">Duration (polls)</Label>
                       <Input
+id={`rule-${key}-duration-polls`}
                         type="number"
                         min={1}
                         max={20}
@@ -957,8 +969,9 @@ export default function NotificationsSettings({
 
                 {key === 'expected_hashrate_drop' && rule.enabled && (
                   <div className="mt-4 max-w-xs pl-0 sm:pl-11 space-y-1.5">
-                    <Label className="text-xs">Drop percent vs expected</Label>
+                    <Label htmlFor={`rule-${key}-drop-percent-vs-expected`} className="text-xs">Drop percent vs expected</Label>
                     <Input
+id={`rule-${key}-drop-percent-vs-expected`}
                       type="number"
                       min={5}
                       max={95}
@@ -974,8 +987,9 @@ export default function NotificationsSettings({
 
                 {key === 'pool_down' && rule.enabled && (
                   <div className="mt-4 max-w-xs pl-0 sm:pl-11 space-y-1.5">
-                    <Label className="text-xs">Stale after (minutes)</Label>
+                    <Label htmlFor={`rule-${key}-stale-after-minutes`} className="text-xs">Stale after (minutes)</Label>
                     <Input
+id={`rule-${key}-stale-after-minutes`}
                       type="number"
                       min={5}
                       max={1440}

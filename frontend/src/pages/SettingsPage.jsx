@@ -28,8 +28,12 @@ import {
   getDeviceStatus,
   isDeviceOnline,
   makeLabel,
+  clearFieldErrors,
+  mapDeviceApiErrors,
+  slugifyDeviceId,
   SUPPORTED_MAKES,
   unwrapList,
+  validateDeviceForm,
 } from '@/lib/devices'
 import { formatRelativeTime } from '@/lib/formatters'
 import {
@@ -65,6 +69,15 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+function FieldError({ id, message }) {
+  if (!message) return null
+  return (
+    <p id={id} role="alert" className="text-sm text-red-700 dark:text-red-400">
+      {message}
+    </p>
+  )
+}
+
 export default function SettingsPage() {
   // Device management (unified registry)
   const [devices, setDevices] = useState([])
@@ -79,6 +92,10 @@ export default function SettingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [dialogMode, setDialogMode] = useState('add') // 'add' or 'edit'
   const [currentDevice, setCurrentDevice] = useState(null)
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [formError, setFormError] = useState(null)
+  const [idEdited, setIdEdited] = useState(false)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
 
   // Form state
   const [formData, setFormData] = useState({
@@ -249,6 +266,10 @@ export default function SettingsPage() {
       ip_address: '',
       is_active: true,
     })
+    setFieldErrors({})
+    setFormError(null)
+    setIdEdited(false)
+    setAdvancedOpen(false)
     setDialogOpen(true)
   }
 
@@ -262,10 +283,24 @@ export default function SettingsPage() {
       ip_address: device.ip_address,
       is_active: device.is_active,
     })
+    setFieldErrors({})
+    setFormError(null)
+    setIdEdited(true)
+    setAdvancedOpen(false)
     setDialogOpen(true)
   }
 
-  const handleSaveDevice = async () => {
+  const handleSaveDevice = async (e) => {
+    e?.preventDefault()
+    const clientErrors = validateDeviceForm(formData)
+    setFormError(null)
+    setFieldErrors(clientErrors)
+    if (Object.keys(clientErrors).length > 0) {
+      const first = ['device_name', 'device_id', 'ip_address'].find((f) => clientErrors[f])
+      if (first === 'device_id') setAdvancedOpen(true)
+      setTimeout(() => document.getElementById(first)?.focus(), 0)
+      return
+    }
     try {
       setError(null)
       const payload = {
@@ -289,12 +324,20 @@ export default function SettingsPage() {
       setTimeout(() => setSuccess(null), 3000)
     } catch (err) {
       console.error('Error saving device:', err)
-      const detail =
-        err.response?.data?.detail ||
-        err.response?.data?.device_id?.[0] ||
-        (typeof err.response?.data === 'object' ? JSON.stringify(err.response.data) : null) ||
-        'Failed to save device'
-      setError(detail)
+      const data = err.response?.data
+      const mapped = mapDeviceApiErrors(data)
+      if (Object.keys(mapped).length > 0) {
+        setFieldErrors(mapped)
+        if (mapped.device_id) setAdvancedOpen(true)
+        const first = ['device_name', 'device_id', 'ip_address'].find((f) => mapped[f])
+        if (first) setTimeout(() => document.getElementById(first)?.focus(), 0)
+      } else {
+        setFormError(
+          data?.detail ||
+          (data && typeof data === 'object' ? JSON.stringify(data) : null) ||
+          'Failed to save device'
+        )
+      }
     }
   }
 
@@ -1366,86 +1409,127 @@ export default function SettingsPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="make">Make</Label>
-              <Select
-                id="make"
-                value={formData.make}
-                onValueChange={(value) => setFormData({ ...formData, make: value })}
-                disabled={dialogMode === 'edit'}
-              >
-                {SUPPORTED_MAKES.map((m) => (
-                  <SelectOption key={m.value} value={m.value}>{m.label}</SelectOption>
-                ))}
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Manufacturer / firmware family (more makes can be added later)
-              </p>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="device_id">Device ID</Label>
-              <Input
-                id="device_id"
-                placeholder="e.g., bitaxe-001 or living-room"
-                value={formData.device_id}
-                onChange={(e) => setFormData({ ...formData, device_id: e.target.value })}
-                disabled={dialogMode === 'edit'}
-              />
-              <p className="text-xs text-muted-foreground">
-                Unique identifier for this device within its make
-              </p>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="device_name">Device Name</Label>
-              <Input
-                id="device_name"
-                placeholder="e.g., Living Room Miner"
-                value={formData.device_name}
-                onChange={(e) => setFormData({ ...formData, device_name: e.target.value })}
-              />
-              <p className="text-xs text-muted-foreground">
-                Friendly name for display
-              </p>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="ip_address">IP Address</Label>
-              <Input
-                id="ip_address"
-                placeholder="e.g., 192.168.1.100"
-                value={formData.ip_address}
-                onChange={(e) => setFormData({ ...formData, ip_address: e.target.value })}
-              />
-              <p className="text-xs text-muted-foreground">
-                The device&apos;s local network IP address
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label>Active</Label>
+          <form onSubmit={handleSaveDevice} noValidate>
+            <div className="grid gap-4 py-4">
+              {formError && (
+                <p role="alert" className="text-sm text-red-700 dark:text-red-400">{formError}</p>
+              )}
+              <div className="grid gap-2">
+                <Label htmlFor="make">Make</Label>
+                <Select
+                  id="make"
+                  value={formData.make}
+                  onValueChange={(value) => setFormData({ ...formData, make: value })}
+                  disabled={dialogMode === 'edit'}
+                >
+                  {SUPPORTED_MAKES.map((m) => (
+                    <SelectOption key={m.value} value={m.value}>{m.label}</SelectOption>
+                  ))}
+                </Select>
                 <p className="text-xs text-muted-foreground">
-                  Enable data collection for this device
+                  Manufacturer / firmware family (more makes can be added later)
                 </p>
               </div>
-              <Switch
-                checked={formData.is_active}
-                onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
-              />
-            </div>
-          </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveDevice}>
-              {dialogMode === 'add' ? 'Add Device' : 'Save Changes'}
-            </Button>
-          </DialogFooter>
+              <div className="grid gap-2">
+                <Label htmlFor="device_name">Device Name</Label>
+                <Input
+                  id="device_name"
+                  placeholder="e.g., Living Room Miner"
+                  value={formData.device_name}
+                  onChange={(e) => {
+                    const device_name = e.target.value
+                    setFormData({
+                      ...formData,
+                      device_name,
+                      ...(idEdited ? {} : { device_id: slugifyDeviceId(device_name) }),
+                    })
+                    setFieldErrors((prev) => clearFieldErrors(prev, idEdited ? ['device_name'] : ['device_name', 'device_id']))
+                  }}
+                  aria-invalid={!!fieldErrors.device_name}
+                  aria-describedby={fieldErrors.device_name ? 'device_name-error' : undefined}
+                  className={fieldErrors.device_name ? 'border-destructive' : undefined}
+                />
+                <FieldError id="device_name-error" message={fieldErrors.device_name} />
+                <p className="text-xs text-muted-foreground">
+                  Friendly name for display
+                </p>
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="ip_address">IP Address</Label>
+                <Input
+                  id="ip_address"
+                  placeholder="e.g., 192.168.1.100"
+                  value={formData.ip_address}
+                  onChange={(e) => {
+                    setFormData({ ...formData, ip_address: e.target.value })
+                    setFieldErrors((prev) => clearFieldErrors(prev, ['ip_address']))
+                  }}
+                  aria-invalid={!!fieldErrors.ip_address}
+                  aria-describedby={fieldErrors.ip_address ? 'ip_address-error' : undefined}
+                  className={fieldErrors.ip_address ? 'border-destructive' : undefined}
+                />
+                <FieldError id="ip_address-error" message={fieldErrors.ip_address} />
+                <p className="text-xs text-muted-foreground">
+                  The device&apos;s local network IP address
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label htmlFor="device_active">Active</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Enable data collection for this device
+                  </p>
+                </div>
+                <Switch
+                  id="device_active"
+                  aria-label="Active"
+                  checked={formData.is_active}
+                  onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+                />
+              </div>
+
+              <details
+                className="rounded-md border border-input px-3 py-2"
+                open={advancedOpen}
+                onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
+              >
+                <summary className="cursor-pointer text-sm font-medium">Advanced</summary>
+                <div className="grid gap-2 pt-3">
+                  <Label htmlFor="device_id">Device ID</Label>
+                  <Input
+                    id="device_id"
+                    placeholder="e.g., bitaxe-001 or living-room"
+                    value={formData.device_id}
+                    onChange={(e) => {
+                      setIdEdited(true)
+                      setFormData({ ...formData, device_id: e.target.value })
+                      setFieldErrors((prev) => clearFieldErrors(prev, ['device_id']))
+                    }}
+                    disabled={dialogMode === 'edit'}
+                    aria-invalid={!!fieldErrors.device_id}
+                    aria-describedby={fieldErrors.device_id ? 'device_id-error' : undefined}
+                    className={fieldErrors.device_id ? 'border-destructive' : undefined}
+                  />
+                  <FieldError id="device_id-error" message={fieldErrors.device_id} />
+                  <p className="text-xs text-muted-foreground">
+                    Filled in from the name. Must be unique within its make.
+                  </p>
+                </div>
+              </details>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">
+                {dialogMode === 'add' ? 'Add Device' : 'Save Changes'}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
