@@ -40,6 +40,7 @@ Sent as `ascset` commands on port 4028.
 | Reboot | `ascset 0,reboot,0` |
 | Fan | `ascset 0,fan-spd,N`: 15–100 %, or auto |
 | Work mode | `ascset 0,workmode,set,N`: 0 = Low, 1 = Mid, 2 = High |
+| Auto-tune | compares the three work modes and applies the best one. See [Device controls](../guide/controls#auto-tune) |
 
 Frequency, voltage, pause/resume and pool changes are not offered: they are not reliable on home Avalon miners. The Advisor offers one-click Low / Mid / High for online Avalons.
 

@@ -24,6 +24,10 @@ urlpatterns = [
         views.device_control,
         name='device-control',
     ),
+    path('devices/<str:make>/<str:device_id>/limits/', views.device_limits, name='device-limits'),
+    path('devices/<str:make>/<str:device_id>/tune/', views.device_tune, name='device-tune'),
+    path('devices/<str:make>/<str:device_id>/tune/cancel/', views.device_tune_cancel, name='device-tune-cancel'),
+    path('devices/<str:make>/<str:device_id>/tune/revert/', views.device_tune_revert, name='device-tune-revert'),
     path(
         'devices/<str:make>/<str:device_id>/capabilities/',
         views.device_capabilities,

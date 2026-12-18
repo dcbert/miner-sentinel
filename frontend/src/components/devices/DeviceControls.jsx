@@ -2,7 +2,7 @@
  * Per-device Controls tab: capability-gated reboot, fan, freq, voltage,
  * pause/resume, pool change, Avalon workmode. Confirm dialogs for destructive actions.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Fan,
   Gauge,
@@ -33,19 +33,13 @@ import api from '@/lib/api'
 import { isDeviceOnline } from '@/lib/devices'
 import { cn } from '@/lib/utils'
 
+import AutoTune from './AutoTune'
+
 const WORKMODE_OPTIONS = [
   { value: 0, label: 'Low', hint: 'Lowest power / cooler' },
   { value: 1, label: 'Mid', hint: 'Balanced' },
   { value: 2, label: 'High', hint: 'Max hashrate' },
 ]
-
-const CUSTOM = '__custom__'
-
-/** Common AxeOS / Bitaxe frequency presets (MHz) */
-const FREQUENCY_PRESETS = [400, 425, 450, 475, 485, 500, 525, 550, 575, 600]
-
-/** Common core voltage presets (mV) */
-const VOLTAGE_PRESETS = [1000, 1050, 1100, 1125, 1150, 1160, 1180, 1200, 1225, 1250]
 
 function FanSpeedSlider({
   id,
@@ -89,77 +83,38 @@ function FanSpeedSlider({
   )
 }
 
-function PresetOrCustom({
-  id,
-  label,
-  unit,
-  presets,
-  value,
-  onChange,
-  disabled,
-  placeholder,
-}) {
-  const presetSet = useMemo(() => new Set(presets.map(String)), [presets])
-  const valueIsPreset = value !== '' && presetSet.has(String(value))
-  const [forceCustom, setForceCustom] = useState(false)
-  const showCustom = forceCustom || (value !== '' && !valueIsPreset)
-  const selectValue = showCustom ? CUSTOM : valueIsPreset ? String(value) : ''
-
-  // If external value becomes a known preset, drop custom mode
-  useEffect(() => {
-    if (valueIsPreset) setForceCustom(false)
-  }, [valueIsPreset])
-
+function LimitedSelect({ id, label, unit, options, value, onChange, disabled, hint }) {
   return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-preset`}>{label}</Label>
-        <Select
-          id={`${id}-preset`}
-          value={selectValue}
-          disabled={disabled}
-          onValueChange={(v) => {
-            if (v === CUSTOM) {
-              setForceCustom(true)
-              if (valueIsPreset) onChange('')
-              return
-            }
-            setForceCustom(false)
-            onChange(v)
-          }}
-        >
-          <SelectOption value="" disabled>
-            Choose a preset…
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Select id={id} value={value} disabled={disabled} onValueChange={onChange}>
+        <SelectOption value="" disabled>
+          Choose a value…
+        </SelectOption>
+        {options.map((o) => (
+          <SelectOption key={o} value={String(o)}>
+            {o} {unit}
           </SelectOption>
-          {presets.map((p) => (
-            <SelectOption key={p} value={String(p)}>
-              {p} {unit}
-            </SelectOption>
-          ))}
-          <SelectOption value={CUSTOM}>Custom…</SelectOption>
-        </Select>
-      </div>
-      {showCustom && (
-        <div className="space-y-1.5">
-          <Label htmlFor={`${id}-custom`}>Custom {unit}</Label>
-          <Input
-            id={`${id}-custom`}
-            type="number"
-            placeholder={placeholder}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            disabled={disabled}
-          />
-        </div>
-      )}
+        ))}
+      </Select>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   )
+}
+
+/** Options the device reports; the current value is kept when it is inside the limits but not listed. */
+export function optionsWithCurrent(options, current, min, max) {
+  const n = Number(current)
+  if (!current || Number.isNaN(n) || options.includes(n) || n < min || n > max) return options
+  return [...options, n].sort((a, b) => a - b)
 }
 
 export default function DeviceControls({ make, deviceId, device }) {
   const online = isDeviceOnline(device)
   const [caps, setCaps] = useState(null)
   const [loadingCaps, setLoadingCaps] = useState(true)
+  const [limits, setLimits] = useState(null)
+  const [limitsError, setLimitsError] = useState(null)
   const [busy, setBusy] = useState(null)
 
   const fanMin = make === 'avalon' ? 15 : 0
@@ -194,6 +149,27 @@ export default function DeviceControls({ make, deviceId, device }) {
     loadCaps()
     return () => { cancelled = true }
   }, [make, deviceId])
+
+  const hasLimits = !!caps?.frequency
+  useEffect(() => {
+    if (!hasLimits) return undefined
+    let cancelled = false
+    api
+      .get(`/api/devices/${make}/${deviceId}/limits/`)
+      .then((res) => {
+        if (!cancelled) {
+          setLimits(res.data?.limits || null)
+          setLimitsError(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLimits(null)
+          setLimitsError(err.response?.data?.error || 'Could not read the device limits')
+        }
+      })
+    return () => { cancelled = true }
+  }, [make, deviceId, hasLimits])
 
   // Prefill from device telemetry when present
   useEffect(() => {
@@ -252,13 +228,15 @@ export default function DeviceControls({ make, deviceId, device }) {
     }
   }
 
-  function requestConfirm({ title, description, action, params }) {
+  function requestConfirm({ title, description, action, params, steps }) {
     setConfirm({
       title,
       description,
       run: async () => {
         setConfirm(null)
-        await runControl(action, params)
+        for (const step of steps || [{ action, params }]) {
+          if (!(await runControl(step.action, step.params))) break
+        }
       },
     })
   }
@@ -401,32 +379,64 @@ export default function DeviceControls({ make, deviceId, device }) {
                 </span>
                 Frequency
               </CardTitle>
-              <CardDescription>Pick a common MHz preset, or enter a custom value.</CardDescription>
+              <CardDescription>
+                Only values the miner itself supports. The service refuses anything else.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <PresetOrCustom
-                id="frequency"
-                label="Frequency"
-                unit="MHz"
-                presets={FREQUENCY_PRESETS}
-                value={frequency}
-                onChange={setFrequency}
-                disabled={disabled}
-                placeholder="e.g. 490"
-              />
-              <Button
-                disabled={disabled || !frequency || Number.isNaN(Number(frequency))}
-                onClick={() =>
-                  requestConfirm({
-                    title: `Set frequency to ${frequency} MHz?`,
-                    description: 'Overclocking can raise temps and instability. Apply only if you know your chip limits.',
-                    action: 'frequency',
-                    params: { mhz: Number(frequency) },
-                  })
-                }
-              >
-                Apply frequency
-              </Button>
+              {limitsError && <p className="text-sm text-status-critical-fg">{limitsError}</p>}
+              {limits && (
+                <LimitedSelect
+                  id="frequency"
+                  label="Frequency"
+                  unit="MHz"
+                  options={optionsWithCurrent(
+                    limits.frequency_options, frequency, limits.min_frequency, limits.max_frequency,
+                  )}
+                  value={frequency}
+                  onChange={setFrequency}
+                  disabled={disabled}
+                  hint={limits.default_frequency ? `Stock: ${limits.default_frequency} MHz` : undefined}
+                />
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  disabled={disabled || !limits || !frequency || Number.isNaN(Number(frequency))}
+                  onClick={() =>
+                    requestConfirm({
+                      title: `Set frequency to ${frequency} MHz?`,
+                      description: 'Overclocking can raise temps and instability. Apply only if you know your chip limits.',
+                      action: 'frequency',
+                      params: { mhz: Number(frequency) },
+                    })
+                  }
+                >
+                  Apply frequency
+                </Button>
+                {limits?.default_frequency && limits?.default_voltage && (
+                  <Button
+                    variant="outline"
+                    disabled={disabled}
+                    onClick={() =>
+                      requestConfirm({
+                        title: 'Go back to stock?',
+                        description: `Frequency and voltage will be set to ${limits.default_frequency} MHz / ${limits.default_voltage} mV.`,
+                        steps: [
+                          { action: 'frequency', params: { mhz: limits.default_frequency } },
+                          { action: 'voltage', params: { millivolts: limits.default_voltage } },
+                        ],
+                      })
+                    }
+                  >
+                    Back to stock
+                  </Button>
+                )}
+              </div>
+              {limits?.default_frequency && limits?.default_voltage && (
+                <p className="text-xs text-muted-foreground" data-testid="stock-line">
+                  Stock: {limits.default_frequency} MHz / {limits.default_voltage} mV
+                </p>
+              )}
             </CardContent>
           </Card>
         )}
@@ -440,21 +450,27 @@ export default function DeviceControls({ make, deviceId, device }) {
                 </span>
                 Voltage
               </CardTitle>
-              <CardDescription>Pick a common mV preset, or enter a custom value.</CardDescription>
+              <CardDescription>
+                Only values the miner itself supports. The service refuses anything else.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <PresetOrCustom
-                id="voltage"
-                label="Core voltage"
-                unit="mV"
-                presets={VOLTAGE_PRESETS}
-                value={voltageMv}
-                onChange={setVoltageMv}
-                disabled={disabled}
-                placeholder="e.g. 1175"
-              />
+              {limits && (
+                <LimitedSelect
+                  id="voltage"
+                  label="Core voltage"
+                  unit="mV"
+                  options={optionsWithCurrent(
+                    limits.voltage_options, voltageMv, limits.min_voltage, limits.max_voltage,
+                  )}
+                  value={voltageMv}
+                  onChange={setVoltageMv}
+                  disabled={disabled}
+                  hint={limits.default_voltage ? `Stock: ${limits.default_voltage} mV` : undefined}
+                />
+              )}
               <Button
-                disabled={disabled || !voltageMv || Number.isNaN(Number(voltageMv))}
+                disabled={disabled || !limits || !voltageMv || Number.isNaN(Number(voltageMv))}
                 onClick={() =>
                   requestConfirm({
                     title: `Set core voltage to ${voltageMv} mV?`,
@@ -537,6 +553,8 @@ export default function DeviceControls({ make, deviceId, device }) {
             </CardContent>
           </Card>
         )}
+
+        {c.autotune && <AutoTune make={make} deviceId={deviceId} disabled={disabled} />}
 
         {c.set_pool && (
           <Card className="border-border/70 lg:col-span-2">

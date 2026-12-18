@@ -183,6 +183,48 @@ class FirmwareRelease(models.Model):
         return f"{self.family}: {self.latest_version}"
 
 
+class TuningRun(models.Model):
+    """One guided auto-tune run. Written by the data-service, read by the API."""
+
+    STATUS_RUNNING = 'running'
+    STATUS_CHOICES = [
+        ('running', 'Running'),
+        ('restoring', 'Restoring'),
+        ('completed', 'Completed'),
+        ('cancelled', 'Cancelled'),
+        ('aborted', 'Aborted'),
+        ('failed', 'Failed'),
+        ('interrupted', 'Interrupted'),
+        ('reverted', 'Reverted'),
+    ]
+
+    device = models.ForeignKey(
+        Device, on_delete=models.SET_NULL, null=True, blank=True, related_name='tuning_runs',
+    )
+    device_make = models.CharField(max_length=32)
+    device_key = models.CharField(max_length=64)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default='running', db_index=True)
+    goal = models.CharField(max_length=16)
+    limits = models.JSONField(default=dict, blank=True)
+    timing = models.JSONField(default=dict, blank=True)
+    original = models.JSONField(default=dict, blank=True)
+    steps = models.JSONField(default=list, blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True, default='')
+    restored = models.BooleanField(null=True, blank=True)
+    started_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'tuning_runs'
+        ordering = ['-id']
+        indexes = [models.Index(fields=['device_make', 'device_key', '-id'], name='tuning_run_device_idx')]
+
+    def __str__(self):
+        return f"tune {self.device_make}:{self.device_key} {self.status}"
+
+
 class AlertEvent(models.Model):
     """
     Persisted activity / alert journal (control audits + collector alerts).

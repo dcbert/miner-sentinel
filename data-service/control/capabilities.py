@@ -13,6 +13,7 @@ CAPABILITIES_BY_MAKE = {
         'resume': True,
         'set_pool': True,
         'workmode': False,
+        'autotune': True,
     },
     'avalon': {
         'reboot': True,
@@ -24,6 +25,7 @@ CAPABILITIES_BY_MAKE = {
         'resume': False,
         'set_pool': False,  # write path not verified for home Avalon cgminer
         'workmode': True,
+        'autotune': True,
     },
     'nmaxe': {
         'reboot': True,
@@ -34,6 +36,7 @@ CAPABILITIES_BY_MAKE = {
         'resume': False,
         'set_pool': True,
         'workmode': False,
+        'autotune': False,
     },
     'nerdnos': {
         'reboot': False,
@@ -44,6 +47,7 @@ CAPABILITIES_BY_MAKE = {
         'resume': False,
         'set_pool': False,
         'workmode': False,
+        'autotune': False,
     },
 }
 
@@ -72,6 +76,7 @@ def capabilities_for_make(make: str) -> dict:
             'resume': False,
             'set_pool': False,
             'workmode': False,
+            'autotune': False,
         }
     return dict(base)
 

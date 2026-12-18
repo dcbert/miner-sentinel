@@ -31,6 +31,8 @@ from psycopg2.extras import RealDictCursor
 from control.capabilities import capabilities_for_make
 from control.dispatcher import execute_control
 from control.discovery import discover_lan
+from control.tune_service import Busy, NotFound, PgTuneStore, TuneManager
+from control.bitaxe import BitaxeControlAdapter
 
 # Configure logging
 logging.basicConfig(
@@ -104,6 +106,8 @@ nerdnos_collector = NerdNOSCollector(DATABASE_URL)
 
 # Scheduler
 scheduler = BackgroundScheduler()
+
+tune_manager = TuneManager(PgTuneStore(DATABASE_URL))
 
 
 def _alert_preferences_from_settings(settings: dict) -> dict:
@@ -763,6 +767,105 @@ def control_device():
         return jsonify({'ok': False, 'error': str(e), 'action': action}), 502
 
 
+@app.route('/control/limits', methods=['GET'])
+def control_limits():
+    """Frequency and voltage limits the device reports (AxeOS /api/system/asic)."""
+    make = (request.args.get('make') or '').strip().lower()
+    device_id = (request.args.get('device_id') or '').strip()
+    if make not in ('bitaxe', 'nmaxe'):
+        return jsonify({'ok': False, 'error': f'No limits for make "{make}"'}), 400
+    device, err = _active_device(make, device_id)
+    if err:
+        return err
+    try:
+        limits = BitaxeControlAdapter(device['ip_address'], device.get('port')).get_limits()
+    except Exception as e:
+        logger.warning('Limits read failed make=%s device=%s: %s', make, device_id, e)
+        return jsonify({'ok': False, 'error': f'Could not read the device limits: {e}'}), 502
+    return jsonify({'ok': True, 'limits': limits})
+
+
+def _active_device(make: str, device_id: str):
+    if not make or not device_id:
+        return None, (jsonify({'ok': False, 'error': 'make and device_id are required'}), 400)
+    try:
+        device = _lookup_device(make, device_id)
+    except Exception as e:
+        logger.error('Device lookup failed: %s', e, exc_info=True)
+        return None, (jsonify({'ok': False, 'error': 'Device lookup failed'}), 500)
+    if not device:
+        return None, (jsonify({'ok': False, 'error': 'Device not found'}), 404)
+    if not device.get('is_active'):
+        return None, (jsonify({'ok': False, 'error': 'Device is inactive'}), 400)
+    return device, None
+
+
+def _tune_args():
+    body = request.get_json(silent=True) or {}
+    src = body if body else request.args
+    return (src.get('make') or '').strip().lower(), (src.get('device_id') or '').strip(), body
+
+
+@app.route('/tune/start', methods=['POST'])
+def tune_start():
+    make, device_id, body = _tune_args()
+    device, err = _active_device(make, device_id)
+    if err:
+        return err
+    try:
+        out = tune_manager.start(
+            device, body.get('goal'),
+            body.get('limits') if isinstance(body.get('limits'), dict) else None,
+            body.get('timing') if isinstance(body.get('timing'), dict) else None,
+        )
+    except Busy as e:
+        return jsonify({'ok': False, 'error': str(e)}), 409
+    except ValueError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
+    except Exception as e:
+        logger.error('Tune start failed make=%s device=%s: %s', make, device_id, e, exc_info=True)
+        return jsonify({'ok': False, 'error': f'Could not start auto-tune: {e}'}), 502
+    return jsonify({'ok': True, **out})
+
+
+@app.route('/tune/status', methods=['GET'])
+def tune_status():
+    make, device_id, _ = _tune_args()
+    if not make or not device_id:
+        return jsonify({'ok': False, 'error': 'make and device_id are required'}), 400
+    try:
+        return jsonify({'ok': True, 'run': tune_manager.status(make, device_id)})
+    except Exception as e:
+        logger.error('Tune status failed: %s', e, exc_info=True)
+        return jsonify({'ok': False, 'error': 'Could not read the auto-tune state'}), 500
+
+
+@app.route('/tune/cancel', methods=['POST'])
+def tune_cancel():
+    make, device_id, _ = _tune_args()
+    try:
+        return jsonify({'ok': True, **tune_manager.cancel(make, device_id)})
+    except NotFound as e:
+        return jsonify({'ok': False, 'error': str(e)}), 404
+
+
+@app.route('/tune/revert', methods=['POST'])
+def tune_revert():
+    make, device_id, _ = _tune_args()
+    device, err = _active_device(make, device_id)
+    if err:
+        return err
+    try:
+        return jsonify({'ok': True, **tune_manager.revert(device)})
+    except NotFound as e:
+        return jsonify({'ok': False, 'error': str(e)}), 404
+    except Busy as e:
+        return jsonify({'ok': False, 'error': str(e)}), 409
+    except Exception as e:
+        logger.error('Tune revert failed: %s', e, exc_info=True)
+        return jsonify({'ok': False, 'error': str(e)}), 502
+
+
 @app.route('/discover', methods=['POST'])
 def discover_devices():
     """
@@ -842,6 +945,9 @@ if __name__ == '__main__':
         f"nmaxe={len(devices_by_make.get('nmaxe', []))} "
         f"nerdnos={len(devices_by_make.get('nerdnos', []))}"
     )
+
+    # A run cut short by a restart must put the miner's settings back first
+    tune_manager.recover_in_background()
 
     # Run initial poll
     logger.info("Running initial data collection...")

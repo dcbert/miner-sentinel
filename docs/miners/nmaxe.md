@@ -28,4 +28,4 @@ No MAC address and no expected hashrate, so the "below expected" alert does not 
 
 ## Controls
 
-Reboot, fan, frequency, voltage and pool, through the same calls as [Bitaxe](./bitaxe#controls). Pause/resume and work mode are not available.
+Reboot, fan, frequency, voltage and pool, through the same calls as [Bitaxe](./bitaxe#controls), including the limit check: frequency and voltage need the miner to answer `/api/system/asic`, otherwise they are refused. Auto-tune is not offered. Pause/resume and work mode are not available.

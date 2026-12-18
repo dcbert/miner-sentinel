@@ -8,6 +8,7 @@ from typing import Any
 from control.avalon import AvalonControlAdapter
 from control.bitaxe import BitaxeControlAdapter
 from control.capabilities import capabilities_for_make, event_type_for_action
+from control.limits import check_frequency, check_voltage
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +57,14 @@ def execute_control(
     return result
 
 
+def _device_limits(adapter: BitaxeControlAdapter) -> dict[str, Any]:
+    # Refuse when the limits cannot be read: an unchecked value is never sent
+    try:
+        return adapter.get_limits()
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f'Could not read the device limits, nothing was changed: {exc}') from exc
+
+
 def _run_bitaxe(adapter: BitaxeControlAdapter, action: str, params: dict) -> dict[str, Any]:
     if action == 'reboot':
         return adapter.reboot()
@@ -68,7 +77,9 @@ def _run_bitaxe(adapter: BitaxeControlAdapter, action: str, params: dict) -> dic
         mhz = params.get('mhz', params.get('frequency'))
         if mhz is None:
             raise ValueError('frequency requires mhz')
-        return adapter.set_frequency(float(mhz))
+        mhz_f = float(mhz)
+        check_frequency(_device_limits(adapter), mhz_f)
+        return adapter.set_frequency(mhz_f)
     if action == 'voltage':
         mv = params.get('millivolts', params.get('coreVoltage', params.get('voltage')))
         if mv is None:
@@ -77,6 +88,7 @@ def _run_bitaxe(adapter: BitaxeControlAdapter, action: str, params: dict) -> dic
         mv_f = float(mv)
         if mv_f < 20:
             mv_f *= 1000
+        check_voltage(_device_limits(adapter), mv_f)
         return adapter.set_voltage(int(mv_f))
     if action == 'pause':
         return adapter.pause()

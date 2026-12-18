@@ -7,6 +7,8 @@ from typing import Any
 
 import requests
 
+from control.limits import parse_asic_limits
+
 logger = logging.getLogger(__name__)
 
 
@@ -24,6 +26,23 @@ class BitaxeControlAdapter:
 
     def _url(self, path: str) -> str:
         return f'{self.base}{path}'
+
+    def _get_json(self, path: str) -> dict[str, Any]:
+        resp = requests.get(self._url(path), timeout=self.TIMEOUT)
+        resp.raise_for_status()
+        data = resp.json()
+        if not isinstance(data, dict):
+            raise RuntimeError(f'unexpected reply from {path}')
+        return data
+
+    def get_asic(self) -> dict[str, Any]:
+        return self._get_json('/api/system/asic')
+
+    def get_info(self) -> dict[str, Any]:
+        return self._get_json('/api/system/info')
+
+    def get_limits(self) -> dict[str, Any]:
+        return parse_asic_limits(self.get_asic())
 
     def reboot(self) -> dict[str, Any]:
         url = self._url('/api/system/restart')
@@ -51,6 +70,11 @@ class BitaxeControlAdapter:
     def set_voltage(self, millivolts: int) -> dict[str, Any]:
         # AxeOS expects coreVoltage in mV
         return self._patch_system({'coreVoltage': int(millivolts)}, action='voltage')
+
+    def set_frequency_voltage(self, mhz: float, millivolts: int) -> dict[str, Any]:
+        return self._patch_system(
+            {'frequency': float(mhz), 'coreVoltage': int(millivolts)}, action='frequency_voltage',
+        )
 
     def pause(self) -> dict[str, Any]:
         url = self._url('/api/system/pause')

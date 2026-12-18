@@ -808,11 +808,11 @@ def test_push_notification(request):
 CONTROL_CAPABILITIES = {
     'bitaxe': {
         'reboot': True, 'fan': True, 'frequency': True, 'voltage': True,
-        'pause': True, 'resume': True, 'set_pool': True, 'workmode': False,
+        'pause': True, 'resume': True, 'set_pool': True, 'workmode': False, 'autotune': True,
     },
     'avalon': {
         'reboot': True, 'fan': True, 'frequency': False, 'voltage': False,
-        'pause': False, 'resume': False, 'set_pool': False, 'workmode': True,
+        'pause': False, 'resume': False, 'set_pool': False, 'workmode': True, 'autotune': True,
     },
     'nmaxe': {
         'reboot': True, 'fan': True, 'frequency': True, 'voltage': True,
@@ -890,7 +890,7 @@ def device_capabilities(request, make, device_id):
     caps = dict(CONTROL_CAPABILITIES.get(device.make, {}))
     if not caps:
         caps = {k: False for k in (
-            'reboot', 'fan', 'frequency', 'voltage', 'pause', 'resume', 'set_pool', 'workmode',
+            'reboot', 'fan', 'frequency', 'voltage', 'pause', 'resume', 'set_pool', 'workmode', 'autotune',
         )}
 
     from .lib.devices_status import is_device_online_server
@@ -978,6 +978,135 @@ def device_control(request, make, device_id):
         return Response(data)
     status_code = resp.status_code if resp.status_code >= 400 else status.HTTP_502_BAD_GATEWAY
     return Response(data, status=status_code)
+
+
+def _proxy_data_service(method, path, *, json=None, params=None, timeout=30):
+    import requests
+
+    try:
+        resp = requests.request(method, f'{_data_service_url()}{path}', json=json, params=params, timeout=timeout)
+    except requests.exceptions.RequestException as e:
+        logger.error('Data-service proxy failed: %s', e)
+        return Response({'error': 'Data collector service unavailable'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    try:
+        data = resp.json()
+    except Exception:  # noqa: BLE001
+        data = {'ok': False, 'error': resp.text[:300]}
+    return Response(data, status=resp.status_code)
+
+
+def _tune_device(make, device_id, *, need_online=False):
+    try:
+        device = Device.objects.get(make=make, device_id=device_id)
+    except Device.DoesNotExist:
+        return None, Response({'detail': 'Device not found'}, status=status.HTTP_404_NOT_FOUND)
+    if not CONTROL_CAPABILITIES.get(device.make, {}).get('autotune'):
+        return None, Response(
+            {'error': f'Auto-tune is not supported for {device.make}'}, status=status.HTTP_400_BAD_REQUEST,
+        )
+    if need_online:
+        from .lib.devices_status import is_device_online_server
+        if not is_device_online_server(device):
+            return None, Response(
+                {'error': 'Device appears offline — controls are disabled'}, status=status.HTTP_409_CONFLICT,
+            )
+    return device, None
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def device_limits(request, make, device_id):
+    """GET /api/devices/{make}/{device_id}/limits/ — frequency and voltage limits of the device."""
+    try:
+        device = Device.objects.get(make=make, device_id=device_id)
+    except Device.DoesNotExist:
+        return Response({'detail': 'Device not found'}, status=status.HTTP_404_NOT_FOUND)
+    if not CONTROL_CAPABILITIES.get(device.make, {}).get('frequency'):
+        return Response({'error': f'No limits for {device.make}'}, status=status.HTTP_400_BAD_REQUEST)
+    return _proxy_data_service(
+        'GET', '/control/limits', params={'make': device.make, 'device_id': device.device_id},
+    )
+
+
+def _tune_event(device, event_type, message, user, payload=None):
+    try:
+        AlertEvent.objects.create(
+            event_type=event_type,
+            severity=AlertEvent.SEVERITY_INFO,
+            device=device,
+            device_make=device.make,
+            device_key=device.device_id,
+            device_name=device.name or '',
+            message=message,
+            payload={**(payload or {}), 'user': getattr(user, 'username', None)},
+            fingerprint=f'{event_type}:{device.make}:{device.device_id}'[:191],
+            acknowledged_at=timezone.now(),
+        )
+    except Exception as e:  # noqa: BLE001
+        logger.warning('Could not persist tune AlertEvent: %s', e)
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def device_tune(request, make, device_id):
+    """
+    GET  /api/devices/{make}/{device_id}/tune/  latest auto-tune run (or null)
+    POST /api/devices/{make}/{device_id}/tune/  start: { goal, limits?, settle_s?, sample_s? }
+    """
+    device, err = _tune_device(make, device_id, need_online=request.method == 'POST')
+    if err:
+        return err
+    if request.method == 'GET':
+        return _proxy_data_service(
+            'GET', '/tune/status', params={'make': device.make, 'device_id': device.device_id},
+        )
+
+    body = request.data or {}
+    limits = body.get('limits') if isinstance(body.get('limits'), dict) else {}
+    timing = {}
+    for key in ('settle_s', 'sample_s'):
+        if body.get(key) not in (None, ''):
+            try:
+                value = float(body[key])
+            except (TypeError, ValueError):
+                return Response({'error': f'{key} must be a number'}, status=status.HTTP_400_BAD_REQUEST)
+            if not 30 <= value <= 3600:
+                return Response({'error': f'{key} must be between 30 and 3600'}, status=status.HTTP_400_BAD_REQUEST)
+            timing[key] = value
+    resp = _proxy_data_service('POST', '/tune/start', json={
+        'make': device.make,
+        'device_id': device.device_id,
+        'goal': body.get('goal'),
+        'limits': limits,
+        'timing': timing,
+    }, timeout=60)
+    if resp.status_code < 400:
+        _tune_event(device, 'tune_requested', f'Auto-tune requested on {device.name} ({body.get("goal")})', request.user,
+                    {'goal': body.get('goal'), 'limits': limits})
+    return resp
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def device_tune_cancel(request, make, device_id):
+    device, err = _tune_device(make, device_id)
+    if err:
+        return err
+    resp = _proxy_data_service('POST', '/tune/cancel', json={'make': device.make, 'device_id': device.device_id})
+    if resp.status_code < 400:
+        _tune_event(device, 'tune_cancel_requested', f'Auto-tune cancel requested on {device.name}', request.user)
+    return resp
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def device_tune_revert(request, make, device_id):
+    device, err = _tune_device(make, device_id, need_online=True)
+    if err:
+        return err
+    return _proxy_data_service(
+        'POST', '/tune/revert', json={'make': device.make, 'device_id': device.device_id}, timeout=300,
+    )
 
 
 @api_view(['POST'])
