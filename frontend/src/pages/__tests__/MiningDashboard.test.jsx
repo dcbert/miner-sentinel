@@ -216,4 +216,17 @@ describe('MiningDashboard (smoke with API mocks)', () => {
       expect(document.body.textContent.length).toBeGreaterThan(100)
     })
   })
+
+  it('shows offline duration, last value and error, and "—" for a disabled device', async () => {
+    const devices = [
+      { ...mockDevices[0], last_seen_at: new Date(Date.now() - 3 * 3600_000).toISOString(), error_message: 'connection refused' },
+      { ...mockDevices[1], is_active: false },
+    ]
+    renderWithProviders(<MiningDashboard />, { devices })
+
+    expect(await screen.findByText(/Offline 3h · last 451 GH\/s/)).toBeInTheDocument()
+    expect(screen.getByText('connection refused')).toBeInTheDocument()
+    expect(screen.getByText('Disabled')).toBeInTheDocument()
+    expect(screen.queryByText('6.50 TH/s')).not.toBeInTheDocument()
+  })
 })

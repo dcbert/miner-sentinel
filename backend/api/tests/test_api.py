@@ -497,6 +497,9 @@ class TestDetailedAnalytics:
         assert resp.status_code == 200
         assert resp.data['energy_analysis']['current_power_watts'] > 0
         assert resp.data['device_comparison']['total_devices'] == 1
+        row = resp.data['device_comparison']['devices'][0]
+        for key in ('is_active', 'last_seen_at', 'error_message'):
+            assert key in row
         assert resp.data['best_difficulty_prediction']['all_time_best_difficulty'] == 123456789
 
     def test_with_full_mixed_data(self, auth_client, bitaxe_device, avalon_device,

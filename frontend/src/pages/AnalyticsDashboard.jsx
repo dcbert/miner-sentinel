@@ -1,6 +1,7 @@
 import ErrorState from '@/components/feedback/ErrorState'
 import DataFreshness from '@/components/metrics/DataFreshness'
 import SectionHeader from '@/components/layout/SectionHeader'
+import StatusBadge from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -8,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import api from '@/lib/api';
+import { deviceStatusLabel, getDeviceAvailability, getDeviceStatus } from '@/lib/devices';
 import {
   formatBtc,
   formatDate,
@@ -458,6 +460,7 @@ function DeviceComparisonTable({ devices }) {
               <TableRow>
                 <TableHead>Device</TableHead>
                 <TableHead className="hidden sm:table-cell">Type</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead className="text-right">Hashrate</TableHead>
                 <TableHead className="text-right">Power</TableHead>
                 <TableHead className="text-right hidden sm:table-cell">Temp</TableHead>
@@ -467,7 +470,11 @@ function DeviceComparisonTable({ devices }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {devices.map((device, i) => (
+              {devices.map((device, i) => {
+                const status = getDeviceStatus(device)
+                const { isOffline, isDisabled, label: offlineLabel } = getDeviceAvailability(device)
+                const muted = isOffline ? 'text-muted-foreground' : ''
+                return (
                 <TableRow key={i}>
                   <TableCell className="font-medium">
                     <div>
@@ -480,14 +487,20 @@ function DeviceComparisonTable({ devices }) {
                   <TableCell className="hidden sm:table-cell">
                     <Badge variant="outline" className="text-xs">{device.device_type || 'N/A'}</Badge>
                   </TableCell>
-                  <TableCell className="text-right text-xs sm:text-sm">{formatHashrate(device.hashrate_ghs)}</TableCell>
-                  <TableCell className="text-right text-xs sm:text-sm">{formatPower(device.power_watts)}</TableCell>
-                  <TableCell className="text-right hidden sm:table-cell">{formatTemp(device.temperature_c, 1)}</TableCell>
-                  <TableCell className="text-right text-xs sm:text-sm">{formatEfficiency(device.efficiency_j_per_th, 'J/TH')}</TableCell>
-                  <TableCell className="text-right font-mono text-xs hidden md:table-cell">{device.best_difficulty_formatted || '0'}</TableCell>
-                  <TableCell className="text-right hidden md:table-cell">{formatNumber(device.uptime_hours, 1)}h</TableCell>
+                  <TableCell>
+                    <StatusBadge status={status === 'inactive' ? 'disabled' : status}>
+                      {isOffline ? offlineLabel : isDisabled ? 'Disabled' : deviceStatusLabel(status)}
+                    </StatusBadge>
+                  </TableCell>
+                  <TableCell className={`text-right text-xs sm:text-sm ${muted}`}>{formatHashrate(device.hashrate_ghs)}</TableCell>
+                  <TableCell className={`text-right text-xs sm:text-sm ${muted}`}>{formatPower(device.power_watts)}</TableCell>
+                  <TableCell className={`text-right hidden sm:table-cell ${muted}`}>{formatTemp(device.temperature_c, 1)}</TableCell>
+                  <TableCell className={`text-right text-xs sm:text-sm ${muted}`}>{formatEfficiency(device.efficiency_j_per_th, 'J/TH')}</TableCell>
+                  <TableCell className={`text-right font-mono text-xs hidden md:table-cell ${muted}`}>{device.best_difficulty_formatted || '0'}</TableCell>
+                  <TableCell className={`text-right hidden md:table-cell ${muted}`}>{formatNumber(device.uptime_hours, 1)}h</TableCell>
                 </TableRow>
-              ))}
+                )
+              })}
             </TableBody>
           </Table>
         </div>

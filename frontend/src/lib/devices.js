@@ -71,7 +71,7 @@ export function deviceStatusLabel(status) {
     online: 'Online',
     stale: 'Stale',
     offline: 'Offline',
-    inactive: 'Inactive',
+    inactive: 'Disabled',
     unknown: 'Unknown',
   }
   return map[status] || 'Unknown'
@@ -88,6 +88,47 @@ export function deviceStatusLabel(status) {
  */
 export function isDeviceOnline(device) {
   return getDeviceStatus(device) === 'online'
+}
+
+/** Compact duration for "Offline 3h": 5m, 3h, 2d. */
+export function formatDuration(ms) {
+  const min = Math.max(1, Math.floor(ms / 60000))
+  if (min < 60) return `${min}m`
+  const hours = Math.floor(min / 60)
+  if (hours < 48) return `${hours}h`
+  return `${Math.floor(hours / 24)}d`
+}
+
+/**
+ * Availability facts shared by every screen that shows a device.
+ * A disabled device is never offline: it is not polled, so it has no outage.
+ *
+ * @param {object|null|undefined} device
+ * @param {Date} [now]
+ * @returns {{
+ *   isOffline: boolean,
+ *   isDisabled: boolean,
+ *   since: Date|null,
+ *   duration: string|null,
+ *   label: string|null,
+ *   reason: string|null,
+ * }} `since` is the last successful poll; `label` is "Offline 3h" (or "Offline" when never seen)
+ */
+export function getDeviceAvailability(device, now = new Date()) {
+  const status = getDeviceStatus(device, now)
+  const isOffline = status === 'offline'
+  const isDisabled = status === 'inactive'
+  const seen = device?.last_seen_at ? new Date(device.last_seen_at) : null
+  const since = isOffline && seen && Number.isFinite(seen.getTime()) ? seen : null
+  const duration = since ? formatDuration(now.getTime() - since.getTime()) : null
+  return {
+    isOffline,
+    isDisabled,
+    since,
+    duration,
+    label: isOffline ? (duration ? `Offline ${duration}` : 'Offline') : null,
+    reason: isOffline ? String(device.error_message || '').trim() || null : null,
+  }
 }
 
 /** Temperature status bands for home ASICs (°C). */
