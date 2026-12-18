@@ -209,12 +209,14 @@ export default function OverviewDashboard() {
       }))
   }
 
+  // Disabled devices are not polled, so they say nothing about fleet health
+  const enabledCount = overview.enabled_devices ?? totalDevices
   const fleetStatus =
-    totalDevices === 0
+    enabledCount === 0
       ? 'unknown'
       : onlineDevices === 0
         ? 'offline'
-        : offlineCount > 0 || inactiveCount > 0
+        : offlineCount > 0
           ? 'warning'
           : 'online'
 
@@ -265,7 +267,7 @@ export default function OverviewDashboard() {
       {(openCount > 0 || offlineCount > 0 || (collectorHealth && collectorHealth.reachable === false)) && (
         <div
           className={`rounded-xl border px-4 py-3 ${
-            criticalCount > 0
+            criticalCount > 0 || offlineCount > 0
               ? 'border-status-critical/30 bg-status-critical/5'
               : 'border-status-warning/30 bg-status-warning/5'
           }`}
@@ -274,7 +276,7 @@ export default function OverviewDashboard() {
             <div className="flex gap-3">
               <AlertTriangle
                 className={`mt-0.5 h-5 w-5 shrink-0 ${
-                  criticalCount > 0 ? 'text-status-critical-fg' : 'text-status-warning-fg'
+                  criticalCount > 0 || offlineCount > 0 ? 'text-status-critical-fg' : 'text-status-warning-fg'
                 }`}
               />
               <div className="space-y-1">
@@ -498,16 +500,16 @@ export default function OverviewDashboard() {
           <CardContent className="space-y-3">
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-bold tabular-metrics sm:text-4xl">{onlineDevices}</span>
-              <span className="text-sm text-muted-foreground">/ {totalDevices} online</span>
+              <span className="text-sm text-muted-foreground">of {enabledCount} online</span>
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
               {offlineCount > 0 && (
-                <span className="font-medium text-status-warning-fg">{offlineCount} offline</span>
+                <span className="font-medium text-status-critical-fg">{offlineCount} offline</span>
               )}
               {inactiveCount > 0 && (
-                <span className="text-muted-foreground">{inactiveCount} inactive</span>
+                <span className="text-muted-foreground">{inactiveCount} disabled</span>
               )}
-              {offlineCount === 0 && inactiveCount === 0 && (
+              {offlineCount === 0 && (
                 <span className="text-status-online-fg">All enabled devices online</span>
               )}
             </div>

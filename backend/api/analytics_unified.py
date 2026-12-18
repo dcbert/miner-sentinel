@@ -764,6 +764,9 @@ def detailed_analytics(request):
             device_stats.append({
                 'device_name': device.name,
                 'device_type': _make_label(device.make),
+                'is_active': device.is_active,
+                'last_seen_at': device.last_seen_at,
+                'error_message': device.error_message,
                 'hashrate_ghs': round(latest_mining.hashrate_ghs or 0, 2),
                 'power_watts': round(latest_hw.power_watts or 0, 1),
                 'temperature_c': round(latest_hw.temperature_c or 0, 1),

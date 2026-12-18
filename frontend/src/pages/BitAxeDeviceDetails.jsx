@@ -35,8 +35,9 @@ import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import api from '@/lib/api'
-import { deviceStatusLabel, getDeviceStatus, makeLabel } from '@/lib/devices'
+import { deviceStatusLabel, getDeviceAvailability, getDeviceStatus, makeLabel } from '@/lib/devices'
 import {
+  formatDateTime,
   formatDifficulty,
   formatEfficiency,
   formatHashrate,
@@ -45,6 +46,7 @@ import {
   formatPower,
   formatRelativeTime,
   formatTemp,
+  formatTime,
 } from '@/lib/formatters'
 import { useTimeRange } from '@/lib/TimeRangeContext'
 import { formatRangeWindow, getChartTimeAxisConfig, toTimeRangeParams } from '@/lib/timeRange'
@@ -75,6 +77,7 @@ export default function BitAxeDeviceDetails() {
   const [deviceData, setDeviceData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [updatedAt, setUpdatedAt] = useState(null)
+  const [rechecking, setRechecking] = useState(false)
 
   useEffect(() => {
     fetchDeviceDetails()
@@ -97,6 +100,17 @@ export default function BitAxeDeviceDetails() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const checkAgain = async () => {
+    setRechecking(true)
+    try {
+      await api.post('/api/settings/collector/poll/')
+    } catch (error) {
+      console.error('Error triggering poll:', error)
+    }
+    await fetchDeviceDetails()
+    setRechecking(false)
   }
 
   const timeAxis = getChartTimeAxisConfig(range.hours)
@@ -181,6 +195,10 @@ export default function BitAxeDeviceDetails() {
   const deviceStatus = getDeviceStatus(device)
   const isOnline = deviceStatus === 'online'
   const isOfflineLike = deviceStatus === 'offline' || deviceStatus === 'inactive' || deviceStatus === 'stale'
+  const availability = getDeviceAvailability(device)
+  const { isOffline } = availability
+  const greyed = isOffline || availability.isDisabled
+  const mutedValue = greyed ? 'text-muted-foreground' : ''
 
   // Prepare chart data — keep raw timestamps for adaptive X-axis ticks
   const hashrateChartData = hashrate_trend_24h?.map(stat => ({
@@ -250,7 +268,7 @@ export default function BitAxeDeviceDetails() {
                   Charts: {range.label.toLowerCase()}
                   <span className="hidden sm:inline"> · {formatRangeWindow(range)}</span>
                 </p>
-                <DataFreshness updatedAt={updatedAt} live />
+                {!greyed && <DataFreshness updatedAt={updatedAt} live />}
               </div>
             </div>
           </div>
@@ -270,7 +288,34 @@ export default function BitAxeDeviceDetails() {
         </div>
       </div>
 
-      {isOfflineLike && (
+      {isOffline && (
+        <div
+          className="flex flex-col gap-3 rounded-lg border border-status-critical/40 bg-status-critical/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          role="alert"
+        >
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-semibold text-status-critical-fg">
+              {availability.duration ? `Offline for ${availability.duration}` : 'Offline'}
+            </p>
+            {availability.reason && <p className="break-words text-sm">{availability.reason}</p>}
+            <p className="text-xs text-muted-foreground">
+              {availability.since
+                ? `Last seen ${
+                    Date.now() - availability.since.getTime() < 24 * 3600 * 1000
+                      ? formatTime(availability.since)
+                      : formatDateTime(availability.since)
+                  }. Values below are the last known.`
+                : 'Never reached. No values have been collected yet.'}
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={checkAgain} disabled={rechecking} className="shrink-0 self-start sm:self-auto">
+            <RefreshCw className={`mr-2 h-4 w-4 ${rechecking ? 'animate-spin' : ''}`} />
+            Check again
+          </Button>
+        </div>
+      )}
+
+      {isOfflineLike && !isOffline && (
         <div
           className={
             deviceStatus === 'stale'
@@ -283,7 +328,6 @@ export default function BitAxeDeviceDetails() {
         >
           {deviceStatus === 'inactive' && 'Device inactive — collection is disabled. Showing last known stats.'}
           {deviceStatus === 'stale' && 'Data may be stale — last poll is older than expected. Showing last known stats.'}
-          {deviceStatus === 'offline' && 'Device offline — showing last known stats.'}
           {device.last_seen_at && (
             <span className="text-muted-foreground">
               {' '}
@@ -303,6 +347,7 @@ export default function BitAxeDeviceDetails() {
             icon={Hash}
             label={isOfflineLike ? 'Hashrate (last known)' : 'Hashrate'}
             value={formatHashrate(latest_mining.hashrate_ghs)}
+            className={mutedValue && '[&_.tabular-metrics]:text-muted-foreground'}
             subtitle={
               latest_system?.expected_hashrate
                 ? `Target: ${formatHashrate(latest_system.expected_hashrate)}`
@@ -319,13 +364,15 @@ export default function BitAxeDeviceDetails() {
                 ? `Fan: ${formatNumber(latest_hardware.fan_speed_rpm)} RPM`
                 : undefined
             }
-            tone={tempStatus === 'hot' ? 'danger' : tempStatus === 'warning' ? 'warning' : 'success'}
+            className={mutedValue && '[&_.tabular-metrics]:text-muted-foreground'}
+            tone={greyed ? 'muted' : tempStatus === 'hot' ? 'danger' : tempStatus === 'warning' ? 'warning' : 'success'}
           />
           <MetricCard
             variant="inline"
             icon={Zap}
             label={isOfflineLike ? 'Power (last known)' : 'Power'}
             value={formatPower(latest_hardware.power_watts)}
+            className={mutedValue && '[&_.tabular-metrics]:text-muted-foreground'}
             subtitle={
               latest_hardware.efficiency_j_per_th != null
                 ? `Efficiency: ${formatEfficiency(latest_hardware.efficiency_j_per_th, 'J/TH')}`
@@ -338,6 +385,7 @@ export default function BitAxeDeviceDetails() {
             label="Best difficulty"
             value={formatDifficulty(latest_mining.best_difficulty)}
             subtitle={`${formatNumber(latest_mining.shares_accepted || 0)} accepted · ${formatUptime(latest_mining.uptime_seconds)}`}
+            className={mutedValue && '[&_.tabular-metrics]:text-muted-foreground'}
             tone={isOfflineLike ? 'muted' : 'success'}
           />
         </div>
@@ -353,13 +401,13 @@ export default function BitAxeDeviceDetails() {
               <div className="text-center sm:text-left">
                 <p className="text-[10px] sm:text-xs text-muted-foreground mb-0.5 sm:mb-1">Performance</p>
                 <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 justify-center sm:justify-start">
-                  <span className="text-lg sm:text-2xl font-bold">{formatPercent(efficiencyPercent)}</span>
+                  <span className={`text-lg sm:text-2xl font-bold ${mutedValue}`}>{formatPercent(efficiencyPercent)}</span>
                   {!isOfflineLike && efficiencyPercent >= 95 && <StatusBadge status="ok">Optimal</StatusBadge>}
                 </div>
               </div>
               <div className="text-center">
                 <p className="text-[10px] sm:text-xs text-muted-foreground mb-0.5 sm:mb-1">Acceptance Rate</p>
-                <span className="text-lg sm:text-2xl font-bold text-status-online-fg">{formatPercent(acceptanceRate)}</span>
+                <span className={`text-lg sm:text-2xl font-bold ${greyed ? 'text-muted-foreground' : 'text-status-online-fg'}`}>{formatPercent(acceptanceRate)}</span>
               </div>
               <div className="text-center sm:text-right">
                 <p className="text-[10px] sm:text-xs text-muted-foreground mb-0.5 sm:mb-1">Best Ever</p>

@@ -3,6 +3,8 @@ import {
   clearFieldErrors,
   deviceDetailPath,
   deviceStatusLabel,
+  formatDuration,
+  getDeviceAvailability,
   getDeviceStatus,
   isDeviceOnline,
   legacyDevicePath,
@@ -89,7 +91,7 @@ describe('getDeviceStatus / isDeviceOnline', () => {
 
   it('labels map correctly', () => {
     expect(deviceStatusLabel('online')).toBe('Online')
-    expect(deviceStatusLabel('inactive')).toBe('Inactive')
+    expect(deviceStatusLabel('inactive')).toBe('Disabled')
     expect(deviceStatusLabel('stale')).toBe('Stale')
   })
 })
@@ -166,5 +168,58 @@ describe('clearFieldErrors', () => {
   it('returns the same object when nothing changes', () => {
     const errors = { ip_address: 'c' }
     expect(clearFieldErrors(errors, ['device_name'])).toBe(errors)
+  })
+})
+
+describe('formatDuration', () => {
+  it('uses minutes, hours and days', () => {
+    expect(formatDuration(5_000)).toBe('1m')
+    expect(formatDuration(5 * 60_000)).toBe('5m')
+    expect(formatDuration(3 * 3600_000 + 60_000)).toBe('3h')
+    expect(formatDuration(50 * 3600_000)).toBe('2d')
+  })
+})
+
+describe('getDeviceAvailability', () => {
+  const now = new Date('2026-01-10T12:00:00Z')
+  const hoursAgo = (h) => new Date(now.getTime() - h * 3600_000).toISOString()
+
+  it('reports duration, since and reason for an offline device', () => {
+    const a = getDeviceAvailability(
+      { is_active: true, last_seen_at: hoursAgo(3), error_message: ' connection refused ' },
+      now,
+    )
+    expect(a.isOffline).toBe(true)
+    expect(a.isDisabled).toBe(false)
+    expect(a.duration).toBe('3h')
+    expect(a.label).toBe('Offline 3h')
+    expect(a.since.toISOString()).toBe(hoursAgo(3))
+    expect(a.reason).toBe('connection refused')
+  })
+
+  it('has no duration when the device was never seen', () => {
+    const a = getDeviceAvailability({ is_active: true, last_seen_at: null, error_message: null }, now)
+    expect(a.isOffline).toBe(true)
+    expect(a.label).toBe('Offline')
+    expect(a.since).toBeNull()
+    expect(a.reason).toBeNull()
+  })
+
+  it('never treats a disabled device as offline', () => {
+    const a = getDeviceAvailability(
+      { is_active: false, last_seen_at: hoursAgo(5), error_message: 'timeout' },
+      now,
+    )
+    expect(a.isDisabled).toBe(true)
+    expect(a.isOffline).toBe(false)
+    expect(a.label).toBeNull()
+    expect(a.reason).toBeNull()
+  })
+
+  it('is neither offline nor disabled when online or missing', () => {
+    const online = getDeviceAvailability({ is_active: true, last_seen_at: now.toISOString() }, now)
+    expect(online.isOffline).toBe(false)
+    expect(online.isDisabled).toBe(false)
+    expect(getDeviceAvailability(null, now).isOffline).toBe(false)
   })
 })

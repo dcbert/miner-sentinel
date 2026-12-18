@@ -40,6 +40,7 @@ import api from '@/lib/api';
 import {
   deviceDetailPath,
   deviceStatusLabel,
+  getDeviceAvailability,
   getDeviceStatus,
   isDeviceOnline,
   makeLabel,
@@ -68,6 +69,9 @@ function DeviceCard({ device, miningStats, hardwareStats, deviceType, onClick })
   const { Icon, iconStyle } = makeIconPlateClass(deviceType)
   const statusForDot =
     status === 'online' ? 'online' : status === 'stale' ? 'stale' : status === 'inactive' ? 'unknown' : 'offline'
+  const { isOffline, isDisabled, label: offlineLabel, reason } = getDeviceAvailability(device)
+  const hashrate = isDisabled ? null : miningStats?.hashrate_ghs
+  const valueTone = isOffline ? 'text-muted-foreground' : ''
 
   return (
     <Card
@@ -93,11 +97,15 @@ function DeviceCard({ device, miningStats, hardwareStats, deviceType, onClick })
                 {miningStats?.device_name || device?.device_name}
               </CardTitle>
               <div className="mt-0.5 flex items-center gap-1.5 sm:gap-2">
-                <StatusIndicator
-                  status={statusForDot}
-                  label={deviceStatusLabel(status)}
-                  showLabel
-                />
+                {isDisabled ? (
+                  <StatusBadge status="disabled">Disabled</StatusBadge>
+                ) : (
+                  <StatusIndicator
+                    status={statusForDot}
+                    label={deviceStatusLabel(status)}
+                    showLabel
+                  />
+                )}
                 <MakeBadge make={deviceType} className="hidden sm:inline-flex" />
               </div>
             </div>
@@ -106,32 +114,50 @@ function DeviceCard({ device, miningStats, hardwareStats, deviceType, onClick })
         </div>
       </CardHeader>
       <CardContent className="pt-0">
+        {isOffline && (
+          <div className="mb-2 space-y-0.5 text-xs sm:mb-3">
+            <p className="font-medium text-status-critical-fg">
+              {offlineLabel}
+              {miningStats?.hashrate_ghs != null && ` · last ${formatHashrate(miningStats.hashrate_ghs)}`}
+            </p>
+            {reason && (
+              <p className="truncate text-muted-foreground" title={reason}>
+                {reason}
+              </p>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2 sm:gap-4">
           <div className="space-y-0.5 sm:space-y-1">
             <p className="text-[10px] text-muted-foreground sm:text-xs">Hashrate</p>
-            <p className="text-sm font-bold tabular-metrics sm:text-lg">
-              {formatHashrate(miningStats?.hashrate_ghs)}
+            <p className={cn('text-sm font-bold tabular-metrics sm:text-lg', valueTone)}>
+              {formatHashrate(hashrate)}
             </p>
           </div>
           <div className="space-y-0.5 sm:space-y-1">
             <p className="text-[10px] text-muted-foreground sm:text-xs">Temperature</p>
-            <p className={`text-sm font-bold tabular-metrics sm:text-lg ${tempColor}`}>
-              {formatTemp(temp)}
+            <p className={cn('text-sm font-bold tabular-metrics sm:text-lg', isOffline ? valueTone : tempColor)}>
+              {formatTemp(isDisabled ? null : temp)}
             </p>
           </div>
           <div className="space-y-0.5 sm:space-y-1">
             <p className="text-[10px] text-muted-foreground sm:text-xs">Power</p>
-            <p className="text-xs font-medium tabular-metrics sm:text-sm">
-              {formatPower(hardwareStats?.power_watts)}
+            <p className={cn('text-xs font-medium tabular-metrics sm:text-sm', valueTone)}>
+              {formatPower(isDisabled ? null : hardwareStats?.power_watts)}
             </p>
           </div>
           <div className="space-y-0.5 sm:space-y-1">
             <p className="text-[10px] text-muted-foreground sm:text-xs">Shares</p>
             <Badge
               variant="outline"
-              className="border-status-online/30 bg-status-online/10 px-1.5 text-[10px] text-status-online-fg sm:px-2 sm:text-xs"
+              className={cn(
+                'px-1.5 text-[10px] sm:px-2 sm:text-xs',
+                isOffline || isDisabled
+                  ? 'text-muted-foreground'
+                  : 'border-status-online/30 bg-status-online/10 text-status-online-fg',
+              )}
             >
-              {formatNumber(miningStats?.shares_accepted || 0)}
+              {isDisabled ? formatNumber(null) : formatNumber(miningStats?.shares_accepted || 0)}
             </Badge>
           </div>
         </div>
@@ -626,6 +652,8 @@ export default function MiningDashboard() {
                         const temp = hardwareStats?.temperature_c
                         const tempColor = tempStatusClass(temp)
                         const st = getDeviceStatus(device)
+                        const { isOffline, isDisabled, label: offlineLabel, reason } = getDeviceAvailability(device)
+                        const valueTone = isOffline ? 'text-muted-foreground' : ''
                         const statusDot =
                           st === 'online' ? 'online' : st === 'stale' ? 'stale' : st === 'inactive' ? 'unknown' : 'offline'
                         return (
@@ -646,20 +674,29 @@ export default function MiningDashboard() {
                               <MakeBadge make={device.make} />
                             </TableCell>
                             <TableCell>
-                              <StatusIndicator
-                                status={statusDot}
-                                showLabel
-                                label={deviceStatusLabel(st)}
-                              />
+                              {isDisabled ? (
+                                <StatusBadge status="disabled">Disabled</StatusBadge>
+                              ) : (
+                                <StatusIndicator
+                                  status={statusDot}
+                                  showLabel
+                                  label={isOffline ? offlineLabel : deviceStatusLabel(st)}
+                                />
+                              )}
+                              {reason && (
+                                <p className="mt-0.5 max-w-[220px] truncate text-xs text-muted-foreground" title={reason}>
+                                  {reason}
+                                </p>
+                              )}
                             </TableCell>
-                            <TableCell className="font-mono tabular-metrics text-sm">
-                              {formatHashrate(miningStats?.hashrate_ghs)}
+                            <TableCell className={cn('font-mono tabular-metrics text-sm', valueTone)}>
+                              {formatHashrate(isDisabled ? null : miningStats?.hashrate_ghs)}
                             </TableCell>
-                            <TableCell className={cn('tabular-metrics', tempColor)}>
-                              {formatTemp(temp, 1)}
+                            <TableCell className={cn('tabular-metrics', isOffline ? valueTone : tempColor)}>
+                              {formatTemp(isDisabled ? null : temp, 1)}
                             </TableCell>
-                            <TableCell className="tabular-metrics">
-                              {formatPower(hardwareStats?.power_watts)}
+                            <TableCell className={cn('tabular-metrics', valueTone)}>
+                              {formatPower(isDisabled ? null : hardwareStats?.power_watts)}
                             </TableCell>
                             <TableCell>
                               <ChevronRight className="h-4 w-4 text-muted-foreground" />
