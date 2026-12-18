@@ -1,3 +1,5 @@
+import { formatDifficulty, formatTimestamp } from '@/lib/formatters'
+
 export const getBestShare = (mining, pool) => {
   // Try to find the best share from any available source
   const sources = [
@@ -9,17 +11,7 @@ export const getBestShare = (mining, pool) => {
 
   for (const value of sources) {
     if (value && value > 0) {
-      if (value >= 1000000000000) {
-        return `${(value / 1000000000000).toFixed(1)} T`
-      } else if (value >= 1000000000) {
-        return `${(value / 1000000000).toFixed(1)} G`
-      } else if (value >= 1000000) {
-        return `${(value / 1000000).toFixed(1)} M`
-      } else if (value >= 1000) {
-        return `${(value / 1000).toFixed(1)} K`
-      } else {
-        return value.toLocaleString('en-US', { maximumFractionDigits: 0 })
-      }
+      return formatDifficulty(value)
     }
   }
 
@@ -38,26 +30,7 @@ export const getBestShareTimestamp = (mining, pool) => {
 
   for (const timestamp of timestampSources) {
     if (timestamp) {
-      try {
-        const date = new Date(timestamp)
-        const now = new Date()
-        const diffMs = now - date
-        const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
-        const diffMinutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60))
-
-        if (diffHours > 24) {
-          const diffDays = Math.floor(diffHours / 24)
-          return `${diffDays}d ago`
-        } else if (diffHours > 0) {
-          return `${diffHours}h ago`
-        } else if (diffMinutes > 0) {
-          return `${diffMinutes}m ago`
-        } else {
-          return 'Just now'
-        }
-      } catch (e) {
-        continue
-      }
+      return formatTimestamp(timestamp)
     }
   }
 

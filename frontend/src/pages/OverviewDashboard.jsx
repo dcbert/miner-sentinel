@@ -9,11 +9,9 @@ import {
   formatAxisHashrate,
   formatAxisPower,
   formatAxisShares,
-  formatHashrate,
-  formatNumber,
-  formatShares,
   getBestShare,
 } from '@/components/dashboard'
+import { formatEfficiency, formatEnergy, formatHashrate, formatPercent, formatPower, formatShares, formatTemp } from '@/lib/formatters'
 import MakeBadge from '@/components/devices/MakeBadge'
 import EmptyState from '@/components/feedback/EmptyState'
 import ErrorState from '@/components/feedback/ErrorState'
@@ -358,7 +356,7 @@ export default function OverviewDashboard() {
           icon={Hash}
           label="Total Hashrate"
           value={formatHashrate(totalHashrate)}
-          subtitle={`${formatNumber(totalHashrate, 2)} GH/s · fleet sum`}
+          subtitle="Fleet sum · device"
           tone="default"
         />
         <MetricCard
@@ -366,7 +364,7 @@ export default function OverviewDashboard() {
           layout="icon-left"
           icon={CheckCircle2}
           label="Acceptance Rate"
-          value={`${formatNumber(acceptanceRate, 1)}%`}
+          value={formatPercent(acceptanceRate)}
           subtitle={`${formatShares(mining.current.total_shares_accepted || 0)} accepted`}
           trend={acceptanceTrend}
           tone={acceptanceRate > 95 ? 'success' : 'warning'}
@@ -385,8 +383,8 @@ export default function OverviewDashboard() {
           layout="icon-left"
           icon={Zap}
           label="Power Usage"
-          value={`${formatNumber(totalPower, 0)}W`}
-          subtitle={`${formatNumber(dailyEnergy, 1)} kWh/day · ${formatNumber(efficiency, 2)} GH/W`}
+          value={formatPower(totalPower)}
+          subtitle={`${formatEnergy(dailyEnergy, 1)}/day · ${formatEfficiency(efficiency)}`}
           tone="default"
         />
       </div>
@@ -414,8 +412,6 @@ export default function OverviewDashboard() {
                 rangeHours={range.hours}
                 formatAxisHashrate={formatAxisHashrate}
                 formatAxisShares={formatAxisShares}
-                formatHashrate={formatHashrate}
-                formatShares={formatShares}
                 incidents={incidentMarkers}
               />
             </div>
@@ -440,10 +436,10 @@ export default function OverviewDashboard() {
                   }
                   className="tabular-metrics"
                 >
-                  {formatNumber(avgTemp, 0)}°C
+                  {formatTemp(avgTemp)}
                 </Badge>
                 <Badge variant="secondary" className="tabular-metrics">
-                  {formatNumber(totalPower, 0)}W
+                  {formatPower(totalPower)}
                 </Badge>
               </div>
             </div>
@@ -568,13 +564,13 @@ export default function OverviewDashboard() {
                 <div className="rounded-lg bg-muted/50 p-3 text-center sm:p-4">
                   <p className="mb-1 text-xs text-muted-foreground">1 Hour</p>
                   <p className="text-base font-bold tabular-metrics sm:text-lg">
-                    {pool.current.hashrate_1hr || '—'}
+                    {formatHashrate(pool.current.hashrate_1hr)}
                   </p>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-3 text-center sm:p-4">
                   <p className="mb-1 text-xs text-muted-foreground">24 Hours</p>
                   <p className="text-base font-bold tabular-metrics sm:text-lg">
-                    {pool.current.hashrate_1d || '—'}
+                    {formatHashrate(pool.current.hashrate_1d)}
                   </p>
                 </div>
                 {(pool.current.hashrate_5m || pool.current.hashrate_7d) && (
@@ -582,13 +578,13 @@ export default function OverviewDashboard() {
                     <div className="rounded-lg bg-muted/40 p-3 text-center">
                       <p className="mb-1 text-xs text-muted-foreground">5 Min</p>
                       <p className="text-sm font-semibold tabular-metrics">
-                        {pool.current.hashrate_5m || '—'}
+                        {formatHashrate(pool.current.hashrate_5m)}
                       </p>
                     </div>
                     <div className="rounded-lg bg-muted/40 p-3 text-center">
                       <p className="mb-1 text-xs text-muted-foreground">7 Days</p>
                       <p className="text-sm font-semibold tabular-metrics">
-                        {pool.current.hashrate_7d || '—'}
+                        {formatHashrate(pool.current.hashrate_7d)}
                       </p>
                     </div>
                   </>
@@ -618,13 +614,13 @@ export default function OverviewDashboard() {
         <Card className="p-3 sm:p-4">
           <p className="mb-1 text-[10px] text-muted-foreground sm:text-xs">Avg Temp</p>
           <p className="text-lg font-bold tabular-metrics sm:text-xl">
-            {formatNumber(hardware.period?.avg_temperature_c || 0, 1)}°C
+            {formatTemp(hardware.period?.avg_temperature_c, 1)}
           </p>
         </Card>
         <Card className="p-3 sm:p-4">
           <p className="mb-1 text-[10px] text-muted-foreground sm:text-xs">Efficiency</p>
           <p className="text-lg font-bold tabular-metrics sm:text-xl">
-            {formatNumber(efficiency, 2)} GH/W
+            {formatEfficiency(efficiency)}
           </p>
         </Card>
       </div>

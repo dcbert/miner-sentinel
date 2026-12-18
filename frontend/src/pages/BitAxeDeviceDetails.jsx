@@ -38,8 +38,10 @@ import api from '@/lib/api'
 import { deviceStatusLabel, getDeviceStatus, makeLabel } from '@/lib/devices'
 import {
   formatDifficulty,
+  formatEfficiency,
   formatHashrate,
   formatNumber,
+  formatPercent,
   formatPower,
   formatRelativeTime,
   formatTemp,
@@ -111,8 +113,6 @@ export default function BitAxeDeviceDetails() {
     return `${hours}h ${minutes}m`
   }
 
-  const formatHashrateGH = (value) => formatHashrate(value)
-
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       return (
@@ -133,9 +133,9 @@ export default function BitAxeDeviceDetails() {
                   </span>
                 </div>
                 <span className="font-bold" style={{ color: entry.color }}>
-                  {entry.dataKey.includes('hashrate') ? formatHashrateGH(entry.value) :
-                   entry.dataKey.includes('temperature') ? `${entry.value}°C` :
-                   entry.dataKey.includes('power') ? `${entry.value}W` :
+                  {entry.dataKey.includes('hashrate') ? formatHashrate(entry.value) :
+                   entry.dataKey.includes('temperature') ? formatTemp(entry.value, 1) :
+                   entry.dataKey.includes('power') ? formatPower(entry.value) :
                    formatNumber(entry.value)}
                 </span>
               </div>
@@ -199,10 +199,10 @@ export default function BitAxeDeviceDetails() {
   // Calculate derived values
   const tempStatus = latest_hardware?.temperature_c > 70 ? 'hot' : latest_hardware?.temperature_c > 60 ? 'warning' : 'good'
   const efficiencyPercent = latest_system?.expected_hashrate
-    ? ((latest_mining?.hashrate_ghs / latest_system.expected_hashrate) * 100).toFixed(1)
+    ? (latest_mining?.hashrate_ghs / latest_system.expected_hashrate) * 100
     : null
   const acceptanceRate = latest_mining?.shares_accepted && latest_mining?.shares_rejected !== undefined
-    ? ((latest_mining.shares_accepted / (latest_mining.shares_accepted + latest_mining.shares_rejected)) * 100).toFixed(2)
+    ? (latest_mining.shares_accepted / (latest_mining.shares_accepted + latest_mining.shares_rejected)) * 100
     : null
 
   return (
@@ -316,7 +316,7 @@ export default function BitAxeDeviceDetails() {
             value={formatTemp(latest_hardware.temperature_c, 1)}
             subtitle={
               latest_hardware.fan_speed_rpm != null
-                ? `Fan: ${latest_hardware.fan_speed_rpm} RPM`
+                ? `Fan: ${formatNumber(latest_hardware.fan_speed_rpm)} RPM`
                 : undefined
             }
             tone={tempStatus === 'hot' ? 'danger' : tempStatus === 'warning' ? 'warning' : 'success'}
@@ -325,10 +325,10 @@ export default function BitAxeDeviceDetails() {
             variant="inline"
             icon={Zap}
             label={isOfflineLike ? 'Power (last known)' : 'Power'}
-            value={formatPower(latest_hardware.power_watts, 1)}
+            value={formatPower(latest_hardware.power_watts)}
             subtitle={
               latest_hardware.efficiency_j_per_th != null
-                ? `Efficiency: ${latest_hardware.efficiency_j_per_th?.toFixed(1)} J/TH`
+                ? `Efficiency: ${formatEfficiency(latest_hardware.efficiency_j_per_th, 'J/TH')}`
                 : undefined
             }
           />
@@ -337,7 +337,7 @@ export default function BitAxeDeviceDetails() {
             icon={CheckCircle2}
             label="Best difficulty"
             value={formatDifficulty(latest_mining.best_difficulty)}
-            subtitle={`${latest_mining.shares_accepted?.toLocaleString() || 0} accepted · ${formatUptime(latest_mining.uptime_seconds)}`}
+            subtitle={`${formatNumber(latest_mining.shares_accepted || 0)} accepted · ${formatUptime(latest_mining.uptime_seconds)}`}
             tone={isOfflineLike ? 'muted' : 'success'}
           />
         </div>
@@ -353,17 +353,17 @@ export default function BitAxeDeviceDetails() {
               <div className="text-center sm:text-left">
                 <p className="text-[10px] sm:text-xs text-muted-foreground mb-0.5 sm:mb-1">Performance</p>
                 <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 justify-center sm:justify-start">
-                  <span className="text-lg sm:text-2xl font-bold">{efficiencyPercent}%</span>
-                  {!isOfflineLike && parseFloat(efficiencyPercent) >= 95 && <Badge variant="default" className="text-[10px] sm:text-xs">Optimal</Badge>}
+                  <span className="text-lg sm:text-2xl font-bold">{formatPercent(efficiencyPercent)}</span>
+                  {!isOfflineLike && efficiencyPercent >= 95 && <Badge variant="default" className="text-[10px] sm:text-xs">Optimal</Badge>}
                 </div>
               </div>
               <div className="text-center">
                 <p className="text-[10px] sm:text-xs text-muted-foreground mb-0.5 sm:mb-1">Acceptance Rate</p>
-                <span className="text-lg sm:text-2xl font-bold text-status-online-fg">{acceptanceRate}%</span>
+                <span className="text-lg sm:text-2xl font-bold text-status-online-fg">{formatPercent(acceptanceRate)}</span>
               </div>
               <div className="text-center sm:text-right">
                 <p className="text-[10px] sm:text-xs text-muted-foreground mb-0.5 sm:mb-1">Best Ever</p>
-                <span className="text-lg sm:text-2xl font-bold text-primary">{formatNumber(latest_mining.best_difficulty)}</span>
+                <span className="text-lg sm:text-2xl font-bold text-primary">{formatDifficulty(latest_mining.best_difficulty)}</span>
               </div>
             </div>
           </CardContent>
@@ -410,7 +410,7 @@ export default function BitAxeDeviceDetails() {
                     <CardDescription>Mining performance · {range.label.toLowerCase()}</CardDescription>
                   </div>
                   <Badge variant="secondary" className="font-mono">
-                    {latest_mining?.hashrate_ghs?.toFixed(2)} GH/s
+                    {formatHashrate(latest_mining?.hashrate_ghs)}
                   </Badge>
                 </div>
               </CardHeader>
@@ -439,7 +439,7 @@ export default function BitAxeDeviceDetails() {
                         className="text-xs"
                         axisLine={false}
                         tickLine={false}
-                        tickFormatter={(value) => `${value.toFixed(1)}`}
+                        tickFormatter={(value) => formatHashrate(value)}
                       />
                       <Tooltip content={<CustomTooltip />} />
                       <Area
@@ -468,7 +468,7 @@ export default function BitAxeDeviceDetails() {
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base">Temperature</CardTitle>
                   <Badge variant={tempStatus === 'good' ? 'secondary' : tempStatus === 'warning' ? 'outline' : 'destructive'}>
-                    {latest_hardware?.temperature_c?.toFixed(0)}°C
+                    {formatTemp(latest_hardware?.temperature_c)}
                   </Badge>
                 </div>
               </CardHeader>
@@ -502,7 +502,7 @@ export default function BitAxeDeviceDetails() {
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base">Power Consumption</CardTitle>
-                  <Badge variant="secondary">{latest_hardware?.power_watts?.toFixed(0)}W</Badge>
+                  <Badge variant="secondary">{formatPower(latest_hardware?.power_watts)}</Badge>
                 </div>
               </CardHeader>
               <CardContent>
@@ -519,7 +519,7 @@ export default function BitAxeDeviceDetails() {
                         axisLine={false}
                         tickLine={false}
                       />
-                      <YAxis domain={['dataMin - 1', 'dataMax + 1']} className="text-xs" axisLine={false} tickLine={false} tickFormatter={(v) => `${v}W`} />
+                      <YAxis domain={['dataMin - 1', 'dataMax + 1']} className="text-xs" axisLine={false} tickLine={false} tickFormatter={(v) => formatPower(v)} />
                       <Tooltip content={<CustomTooltip />} />
                       <Line type="monotone" dataKey="power" stroke="#f59e0b" strokeWidth={2} name="Power" dot={false} />
                     </LineChart>
@@ -581,7 +581,7 @@ export default function BitAxeDeviceDetails() {
                   <div className="grid grid-cols-2 gap-4 pt-2">
                     <div>
                       <p className="text-xs text-muted-foreground">Voltage</p>
-                      <p className="text-sm font-medium">{latest_hardware.voltage?.toFixed(3)}V</p>
+                      <p className="text-sm font-medium">{formatNumber(latest_hardware.voltage, 3)} V</p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Frequency</p>
@@ -593,7 +593,7 @@ export default function BitAxeDeviceDetails() {
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Efficiency</p>
-                      <p className="text-sm font-medium">{latest_hardware.efficiency_j_per_th?.toFixed(2)} J/TH</p>
+                      <p className="text-sm font-medium">{formatEfficiency(latest_hardware.efficiency_j_per_th, 'J/TH')}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -642,7 +642,7 @@ export default function BitAxeDeviceDetails() {
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">VR Temp</p>
-                        <p className="font-semibold">{latest_system.vr_temp}°C</p>
+                        <p className="font-semibold">{formatTemp(latest_system.vr_temp, 1)}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -655,7 +655,7 @@ export default function BitAxeDeviceDetails() {
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Max Power</p>
-                        <p className="font-semibold">{latest_system.max_power}W</p>
+                        <p className="font-semibold">{formatPower(latest_system.max_power)}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -698,11 +698,11 @@ export default function BitAxeDeviceDetails() {
                     <div className="grid grid-cols-2 gap-4 pt-2">
                       <div>
                         <p className="text-xs text-muted-foreground">VR Temp</p>
-                        <p className="text-sm font-medium">{latest_system.vr_temp}°C</p>
+                        <p className="text-sm font-medium">{formatTemp(latest_system.vr_temp, 1)}</p>
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Target Temp</p>
-                        <p className="text-sm font-medium">{latest_system.temp_target}°C</p>
+                        <p className="text-sm font-medium">{formatTemp(latest_system.temp_target)}</p>
                       </div>
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t">
@@ -766,7 +766,7 @@ export default function BitAxeDeviceDetails() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <p className="text-xs text-muted-foreground">Voltage</p>
-                        <p className="text-sm font-medium">{latest_hardware?.voltage?.toFixed(3)}V</p>
+                        <p className="text-sm font-medium">{formatNumber(latest_hardware?.voltage, 3)} V</p>
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Nominal</p>
@@ -900,7 +900,7 @@ export default function BitAxeDeviceDetails() {
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-xs text-muted-foreground">Pool Difficulty</span>
-                      <span className="text-sm font-medium">{formatNumber(latest_system.pool_difficulty)}</span>
+                      <span className="text-sm font-medium">{formatDifficulty(latest_system.pool_difficulty)}</span>
                     </div>
                     <div className="pt-2 border-t">
                       <p className="text-xs text-muted-foreground mb-1">Fallback Pool</p>
@@ -929,19 +929,18 @@ export default function BitAxeDeviceDetails() {
                   <div className="grid grid-cols-3 gap-6 text-center">
                     <div>
                       <p className="text-xs text-muted-foreground mb-1">Current Hashrate</p>
-                      <p className="text-2xl font-bold">{latest_mining?.hashrate_ghs?.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">GH/s</span></p>
+                      <p className="text-2xl font-bold">{formatHashrate(latest_mining?.hashrate_ghs)}</p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground mb-1">Expected</p>
-                      <p className="text-2xl font-bold">{latest_system.expected_hashrate?.toFixed(2)} <span className="text-sm font-normal text-muted-foreground">GH/s</span></p>
+                      <p className="text-2xl font-bold">{formatHashrate(latest_system.expected_hashrate)}</p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground mb-1">Efficiency</p>
                       <p className="text-2xl font-bold">
                         {latest_system.expected_hashrate > 0
-                          ? ((latest_mining?.hashrate_ghs / latest_system.expected_hashrate) * 100).toFixed(1)
-                          : '0'}
-                        <span className="text-sm font-normal text-muted-foreground">%</span>
+                          ? formatPercent((latest_mining?.hashrate_ghs / latest_system.expected_hashrate) * 100)
+                          : formatPercent(0)}
                       </p>
                     </div>
                   </div>
@@ -976,7 +975,7 @@ export default function BitAxeDeviceDetails() {
                     <div>
                       <div className="flex justify-between items-center mb-2">
                         <span className="text-xs text-muted-foreground">Free Heap Memory</span>
-                        <span className="text-sm font-medium">{(latest_system.free_heap / 1024 / 1024).toFixed(2)} MB</span>
+                        <span className="text-sm font-medium">{formatNumber(latest_system.free_heap / 1024 / 1024, 2)} MB</span>
                       </div>
                       <Progress
                         value={Math.min(100, (latest_system.free_heap / (4 * 1024 * 1024)) * 100)}

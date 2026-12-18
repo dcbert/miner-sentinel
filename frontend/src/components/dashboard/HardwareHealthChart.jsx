@@ -1,4 +1,5 @@
 import { CartesianGrid, Legend, Line, LineChart as RechartsLineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { formatPower, formatTemp } from '@/lib/formatters'
 import { getChartTimeAxisConfig } from '@/lib/timeRange'
 
 export default function HardwareHealthChart({ data, rangeHours = 24, formatAxisPower }) {
@@ -32,7 +33,7 @@ export default function HardwareHealthChart({ data, rangeHours = 24, formatAxisP
         className="text-xs"
         axisLine={false}
         tickLine={false}
-        tickFormatter={(value) => `${value}°C`}
+        tickFormatter={(value) => formatTemp(value)}
       />
       <YAxis
         yAxisId="right"
@@ -53,11 +54,11 @@ export default function HardwareHealthChart({ data, rangeHours = 24, formatAxisP
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col">
                     <span className="text-[0.70rem] uppercase text-muted-foreground">Temperature</span>
-                    <span className="font-bold text-destructive">{payload[0]?.value?.toFixed(1) || 0}°C</span>
+                    <span className="font-bold text-destructive">{formatTemp(payload[0]?.value, 1)}</span>
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[0.70rem] uppercase text-muted-foreground">Power</span>
-                    <span className="font-bold text-chart-3">{payload[1]?.value?.toFixed(1) || 0}W</span>
+                    <span className="font-bold text-chart-3">{formatPower(payload[1]?.value)}</span>
                   </div>
                 </div>
               </div>

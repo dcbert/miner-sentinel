@@ -8,6 +8,21 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import api from '@/lib/api';
+import {
+  formatBtc,
+  formatDate,
+  formatDateTime,
+  formatDifficulty,
+  formatEfficiency,
+  formatEnergy,
+  formatHashrate,
+  formatMoney,
+  formatNumber,
+  formatPower,
+  formatSatsPerKwh,
+  pickBtcUnit,
+  formatTemp,
+} from '@/lib/formatters';
 import { useTimeRange } from '@/lib/TimeRangeContext';
 import { formatRangeWindow, getChartTimeAxisConfig, toAnalyticsParams } from '@/lib/timeRange';
 import {
@@ -43,29 +58,6 @@ import {
   XAxis,
   YAxis
 } from 'recharts';
-
-// Format difficulty to human-readable
-const formatDifficulty = (diff) => {
-  if (diff === null || diff === undefined || diff === 0) return '0'
-  if (diff >= 1e15) return `${(diff / 1e15).toFixed(2)}P`
-  if (diff >= 1e12) return `${(diff / 1e12).toFixed(2)}T`
-  if (diff >= 1e9) return `${(diff / 1e9).toFixed(2)}G`
-  if (diff >= 1e6) return `${(diff / 1e6).toFixed(2)}M`
-  if (diff >= 1e3) return `${(diff / 1e3).toFixed(2)}K`
-  return diff.toString()
-}
-
-const formatCurrency = (value, decimals = 2) => {
-  return `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
-}
-
-const formatNumber = (num, decimals = 0) => {
-  if (num === null || num === undefined) return '0'
-  return Number(num).toLocaleString('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  })
-}
 
 // Loading skeleton
 function AnalyticsSkeleton() {
@@ -122,11 +114,11 @@ function PredictionCard({ prediction }) {
           <div>
             <p className="text-xs sm:text-sm text-muted-foreground">Current All-Time Best</p>
             <p className="text-xl sm:text-3xl font-bold text-primary">
-              {prediction?.all_time_best_formatted || '0'}
+              {formatDifficulty(prediction?.all_time_best_difficulty || 0)}
             </p>
             {prediction?.all_time_best_timestamp && (
               <p className="text-[10px] sm:text-xs text-muted-foreground">
-                Achieved {new Date(prediction.all_time_best_timestamp).toLocaleDateString()}
+                Achieved {formatDate(prediction.all_time_best_timestamp)}
               </p>
             )}
           </div>
@@ -154,10 +146,7 @@ function PredictionCard({ prediction }) {
               <span className="text-xs sm:text-sm text-muted-foreground">Combined Hashrate</span>
             </div>
             <p className="text-lg sm:text-2xl font-semibold">
-              {formatNumber(prediction?.current_hashrate_ghs, 2)} GH/s
-            </p>
-            <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">
-              {formatNumber((prediction?.current_hashrate_ghs || 0) / 1000, 4)} TH/s
+              {formatHashrate(prediction?.current_hashrate_ghs)}
             </p>
           </div>
         </div>
@@ -202,7 +191,7 @@ function PredictionCard({ prediction }) {
         <div className="p-2 sm:p-3 rounded-lg bg-muted/30 text-xs sm:text-sm text-muted-foreground">
           <p>
             <strong>How it works:</strong> Each hash has a 1/{prediction?.all_time_best_formatted || 'D'} chance
-            of beating your current best. At {formatNumber(prediction?.current_hashrate_ghs, 0)} GH/s,
+            of beating your current best. At {formatHashrate(prediction?.current_hashrate_ghs)},
             you make ~{formatNumber((prediction?.current_hashrate_ghs || 0) * 1e9 * 3600, 0)} attempts per hour.
           </p>
         </div>
@@ -235,7 +224,7 @@ function EnergyAnalysisCard({ energy }) {
         <div className="flex items-center justify-between p-3 sm:p-4 rounded-lg bg-muted/50">
           <div>
             <p className="text-xs sm:text-sm text-muted-foreground">Total Power Draw</p>
-            <p className="text-xl sm:text-3xl font-bold">{formatNumber(energy?.current_power_watts, 1)}W</p>
+            <p className="text-xl sm:text-3xl font-bold">{formatPower(energy?.current_power_watts)}</p>
           </div>
           <Battery className="h-8 w-8 sm:h-10 sm:w-10 text-yellow-500/30" />
         </div>
@@ -263,7 +252,7 @@ function EnergyAnalysisCard({ energy }) {
                       return (
                         <div className="rounded-lg border bg-background/95 backdrop-blur p-3 shadow-lg">
                           <div className="text-xs text-muted-foreground mb-1">{payload[0]?.name}</div>
-                          <div className="font-bold text-primary">{(payload[0]?.value || 0).toFixed(1)}W</div>
+                          <div className="font-bold text-primary">{formatPower(payload[0]?.value)}</div>
                         </div>
                       )
                     }
@@ -286,7 +275,7 @@ function EnergyAnalysisCard({ energy }) {
                 <span>{device.device_name || 'Unknown'}</span>
                 <Badge variant="outline" className="text-xs">{device.device_type || 'N/A'}</Badge>
               </div>
-              <span className="font-medium">{formatNumber(device.power_watts, 1)}W</span>
+              <span className="font-medium">{formatPower(device.power_watts)}</span>
             </div>
           ))}
         </div>
@@ -306,12 +295,8 @@ function CostAnalysisCard({ cost }) {
 
   const showRevenue = settings.show_revenue_stats !== false
   const isProfit = profitability.is_profitable
-  const currencySymbol = { USD: '$', EUR: '€', GBP: '£', CHF: 'CHF ' }[settings.energy_currency] || '$'
-
-  const formatWithCurrency = (value, decimals = 2) => {
-    if (value == null) return `${currencySymbol}0`
-    return `${currencySymbol}${Number(value).toFixed(decimals)}`
-  }
+  const currency = settings.energy_currency || 'USD'
+  const money = (value, options) => formatMoney(value, currency, options)
 
   return (
     <Card>
@@ -332,7 +317,7 @@ function CostAnalysisCard({ cost }) {
               <div>
                 <p className="text-xs sm:text-sm text-muted-foreground">Daily Net</p>
                 <p className={`text-lg sm:text-2xl font-bold ${isProfit ? 'text-green-500' : 'text-red-500'}`}>
-                  {formatWithCurrency(profitability.daily_profit, 4)}
+                  {money(profitability.daily_profit, { signed: true })}
                 </p>
               </div>
               <Badge variant={isProfit ? 'default' : 'destructive'} className="text-xs">
@@ -347,13 +332,13 @@ function CostAnalysisCard({ cost }) {
           <div className="p-2 sm:p-3 rounded-lg border">
             <p className="text-[10px] sm:text-xs text-muted-foreground">Current Power</p>
             <p className="text-base sm:text-lg font-semibold">
-              {energyConsumption.current_power_watts?.toFixed(0) || 0}W
+              {formatPower(energyConsumption.current_power_watts)}
             </p>
           </div>
           <div className="p-2 sm:p-3 rounded-lg border">
             <p className="text-[10px] sm:text-xs text-muted-foreground">Daily kWh</p>
             <p className="text-base sm:text-lg font-semibold">
-              {energyConsumption.daily_kwh?.toFixed(2) || 0} kWh
+              {formatEnergy(energyConsumption.daily_kwh)}
             </p>
           </div>
         </div>
@@ -363,21 +348,21 @@ function CostAnalysisCard({ cost }) {
           <div className="p-2 sm:p-3 rounded-lg border">
             <p className="text-[10px] sm:text-xs text-muted-foreground">Daily Energy Cost</p>
             <p className="text-base sm:text-lg font-semibold text-red-400">
-              -{formatWithCurrency(energyCosts.daily_cost)}
+              {money(energyCosts.daily_cost == null ? null : -energyCosts.daily_cost)}
             </p>
           </div>
           {showRevenue ? (
             <div className="p-2 sm:p-3 rounded-lg border">
               <p className="text-[10px] sm:text-xs text-muted-foreground">Daily Revenue</p>
               <p className="text-base sm:text-lg font-semibold text-green-400">
-                +{formatWithCurrency(revenue.daily_revenue, 4)}
+                {money(revenue.daily_revenue, { signed: true })}
               </p>
             </div>
           ) : (
             <div className="p-2 sm:p-3 rounded-lg border">
               <p className="text-[10px] sm:text-xs text-muted-foreground">Energy Rate</p>
               <p className="text-base sm:text-lg font-semibold">
-                {formatWithCurrency(settings.energy_rate, 2)}/kWh
+                {money(settings.energy_rate, { decimals: 3 })}/kWh
               </p>
             </div>
           )}
@@ -387,25 +372,25 @@ function CostAnalysisCard({ cost }) {
         <div className="space-y-1.5 sm:space-y-2 pt-2 border-t">
           <div className="flex justify-between text-xs sm:text-sm">
             <span className="text-muted-foreground">Monthly Energy Cost</span>
-            <span>{formatWithCurrency(energyCosts.monthly_cost)}</span>
+            <span>{money(energyCosts.monthly_cost)}</span>
           </div>
           {showRevenue && (
             <>
               <div className="flex justify-between text-xs sm:text-sm">
                 <span className="text-muted-foreground">Monthly Revenue</span>
-                <span>{formatWithCurrency(revenue.monthly_revenue, 4)}</span>
+                <span>{money(revenue.monthly_revenue)}</span>
               </div>
               <div className="flex justify-between text-xs sm:text-sm font-medium pt-2 border-t">
                 <span>Monthly Profit</span>
                 <span className={(profitability.monthly_profit || 0) >= 0 ? 'text-green-500' : 'text-red-500'}>
-                  {formatWithCurrency(profitability.monthly_profit, 4)}
+                  {money(profitability.monthly_profit, { signed: true })}
                 </span>
               </div>
             </>
           )}
           <div className="flex justify-between text-xs sm:text-sm">
             <span className="text-muted-foreground">Yearly Energy Cost</span>
-            <span>{formatWithCurrency(energyCosts.yearly_cost)}</span>
+            <span>{money(energyCosts.yearly_cost)}</span>
           </div>
         </div>
 
@@ -413,17 +398,17 @@ function CostAnalysisCard({ cost }) {
         {showRevenue && profitability.break_even_btc_price && (
           <div className="p-2 sm:p-3 rounded-lg bg-muted/50 text-center">
             <p className="text-[10px] sm:text-xs text-muted-foreground">Break-even BTC Price</p>
-            <p className="text-base sm:text-lg font-semibold">${profitability.break_even_btc_price?.toLocaleString()}</p>
+            <p className="text-base sm:text-lg font-semibold">{formatMoney(profitability.break_even_btc_price, 'USD', { decimals: 0 })}</p>
           </div>
         )}
 
         {/* Network Data Info */}
         {showRevenue && networkData.btc_price && (
           <div className="text-[10px] sm:text-xs text-muted-foreground text-center pt-2 border-t">
-            BTC: ${Number(networkData.btc_price).toLocaleString()} |
-            Network: {Number(networkData.network_hashrate_ehs).toFixed(1)} EH/s
+            BTC: {formatMoney(networkData.btc_price)} |
+            Network: {formatHashrate(networkData.network_hashrate_ehs, 'EH/s')}
             {networkData.updated_at && (
-              <span className="block">Updated: {new Date(networkData.updated_at).toLocaleString()}</span>
+              <span className="block">Updated: {formatDateTime(networkData.updated_at)}</span>
             )}
           </div>
         )}
@@ -495,10 +480,10 @@ function DeviceComparisonTable({ devices }) {
                   <TableCell className="hidden sm:table-cell">
                     <Badge variant="outline" className="text-xs">{device.device_type || 'N/A'}</Badge>
                   </TableCell>
-                  <TableCell className="text-right text-xs sm:text-sm">{formatNumber(device.hashrate_ghs, 2)} GH/s</TableCell>
-                  <TableCell className="text-right text-xs sm:text-sm">{formatNumber(device.power_watts, 1)}W</TableCell>
-                  <TableCell className="text-right hidden sm:table-cell">{formatNumber(device.temperature_c, 1)}°C</TableCell>
-                  <TableCell className="text-right text-xs sm:text-sm">{formatNumber(device.efficiency_j_per_th, 2)} J/TH</TableCell>
+                  <TableCell className="text-right text-xs sm:text-sm">{formatHashrate(device.hashrate_ghs)}</TableCell>
+                  <TableCell className="text-right text-xs sm:text-sm">{formatPower(device.power_watts)}</TableCell>
+                  <TableCell className="text-right hidden sm:table-cell">{formatTemp(device.temperature_c, 1)}</TableCell>
+                  <TableCell className="text-right text-xs sm:text-sm">{formatEfficiency(device.efficiency_j_per_th, 'J/TH')}</TableCell>
                   <TableCell className="text-right font-mono text-xs hidden md:table-cell">{device.best_difficulty_formatted || '0'}</TableCell>
                   <TableCell className="text-right hidden md:table-cell">{formatNumber(device.uptime_hours, 1)}h</TableCell>
                 </TableRow>
@@ -726,7 +711,7 @@ function TopSharesTable({ topShares }) {
                   </div>
                 </TableCell>
                 <TableCell className="text-muted-foreground text-xs sm:text-sm">
-                  {new Date(share.timestamp).toLocaleDateString()}
+                  {formatDate(share.timestamp)}
                 </TableCell>
               </TableRow>
             ))}
@@ -793,7 +778,7 @@ function PowerTrendChart({ powerTrend, rangeHours = 24 }) {
                 className="text-xs"
                 axisLine={false}
                 tickLine={false}
-                tickFormatter={(v) => `${v}W`}
+                tickFormatter={(v) => formatPower(v)}
               />
               <YAxis
                 yAxisId="temp"
@@ -814,11 +799,11 @@ function PowerTrendChart({ powerTrend, rangeHours = 24 }) {
                         <div className="grid grid-cols-2 gap-3">
                           <div className="flex flex-col">
                             <span className="text-[0.70rem] uppercase text-muted-foreground">Power</span>
-                            <span className="font-bold text-chart-1">{payload[0]?.value?.toFixed(1) || 0}W</span>
+                            <span className="font-bold text-chart-1">{formatPower(payload[0]?.value)}</span>
                           </div>
                           <div className="flex flex-col">
                             <span className="text-[0.70rem] uppercase text-muted-foreground">Temperature</span>
-                            <span className="font-bold text-chart-3">{payload[1]?.value?.toFixed(1) || 0}°C</span>
+                            <span className="font-bold text-chart-3">{formatTemp(payload[1]?.value, 1)}</span>
                           </div>
                         </div>
                       </div>
@@ -902,7 +887,7 @@ function EfficiencyComparisonChart({ devices }) {
                 className="text-xs"
                 axisLine={false}
                 tickLine={false}
-                tickFormatter={(v) => `${v} J/TH`}
+                tickFormatter={(v) => formatEfficiency(v, 'J/TH')}
               />
               <Tooltip
                 content={({ active, payload }) => {
@@ -915,11 +900,11 @@ function EfficiencyComparisonChart({ devices }) {
                         <div className="grid grid-cols-2 gap-3">
                           <div className="flex flex-col">
                             <span className="text-[0.70rem] uppercase text-muted-foreground">Efficiency</span>
-                            <span className="font-bold text-primary">{payload[0]?.value?.toFixed(2) || 0} J/TH</span>
+                            <span className="font-bold text-primary">{formatEfficiency(payload[0]?.value, 'J/TH')}</span>
                           </div>
                           <div className="flex flex-col">
                             <span className="text-[0.70rem] uppercase text-muted-foreground">Hashrate</span>
-                            <span className="font-bold text-chart-2">{payload[0]?.payload?.hashrate?.toFixed(2) || 0} GH/s</span>
+                            <span className="font-bold text-chart-2">{formatHashrate(payload[0]?.payload?.hashrate)}</span>
                           </div>
                         </div>
                       </div>
@@ -1026,7 +1011,7 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
               {BLOCK_REWARD_BTC} BTC
             </div>
             <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">
-              ≈ ${formatNumber(BLOCK_REWARD_BTC * BTC_PRICE_USD)} if you win
+              ≈ {formatMoney(BLOCK_REWARD_BTC * BTC_PRICE_USD, 'USD', { decimals: 0 })} if you win
             </p>
           </CardContent>
         </Card>
@@ -1048,14 +1033,14 @@ function SoloMiningStats({ totalHashrateGhs, bestDifficulty, bestDifficultyForma
             <div>
               <div className="flex flex-col sm:flex-row sm:justify-between text-xs sm:text-sm mb-2 gap-1">
                 <span>Your Hashrate</span>
-                <span className="font-mono">{formatNumber(totalHashrateGhs, 2)} GH/s ({formatNumber(totalHashrateGhs / 1000, 4)} TH/s)</span>
+                <span className="font-mono">{formatHashrate(totalHashrateGhs)}</span>
               </div>
               <Progress value={0.001} className="h-2 sm:h-3" />
             </div>
             <div>
               <div className="flex flex-col sm:flex-row sm:justify-between text-xs sm:text-sm mb-2 gap-1">
                 <span>Network Hashrate</span>
-                <span className="font-mono">{NETWORK_HASHRATE_EH} EH/s ({formatNumber(NETWORK_HASHRATE_EH * 1000)} PH/s)</span>
+                <span className="font-mono">{formatHashrate(NETWORK_HASHRATE_EH, 'EH/s')}</span>
               </div>
               <Progress value={100} className="h-2 sm:h-3" />
             </div>
@@ -1266,6 +1251,7 @@ export default function AnalyticsDashboard() {
   const prediction = analytics.best_difficulty_prediction || {}
   const energy = analytics.energy_analysis || {}
   const cost = analytics.cost_analysis || {}
+  const btcUnit = pickBtcUnit([cost.mining_revenue?.daily_btc, cost.mining_revenue?.monthly_btc, cost.mining_revenue?.yearly_btc])
   const devices = analytics.device_comparison?.devices || []
   const topShares = analytics.historical_best_shares?.top_10 || []
   const dailyBests = prediction.daily_best_shares || []
@@ -1358,15 +1344,15 @@ export default function AnalyticsDashboard() {
                 <div className="space-y-3">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Daily</span>
-                    <span className="font-medium">{formatNumber(cost.energy_consumption?.daily_kwh, 2)} kWh</span>
+                    <span className="font-medium">{formatEnergy(cost.energy_consumption?.daily_kwh)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Monthly</span>
-                    <span className="font-medium">{formatNumber(cost.energy_consumption?.monthly_kwh, 2)} kWh</span>
+                    <span className="font-medium">{formatEnergy(cost.energy_consumption?.monthly_kwh)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Yearly</span>
-                    <span className="font-medium">{formatNumber(cost.energy_consumption?.yearly_kwh, 2)} kWh</span>
+                    <span className="font-medium">{formatEnergy(cost.energy_consumption?.yearly_kwh)}</span>
                   </div>
                 </div>
                 <div className="pt-4 border-t">
@@ -1390,21 +1376,21 @@ export default function AnalyticsDashboard() {
                 <div className="space-y-3">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Daily BTC</span>
-                    <span className="font-mono text-sm">{cost.mining_revenue?.daily_btc || '0'}</span>
+                    <span className="font-mono text-sm">{formatBtc(cost.mining_revenue?.daily_btc, btcUnit)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Monthly BTC</span>
-                    <span className="font-mono text-sm">{cost.mining_revenue?.monthly_btc || '0'}</span>
+                    <span className="font-mono text-sm">{formatBtc(cost.mining_revenue?.monthly_btc, btcUnit)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Yearly BTC</span>
-                    <span className="font-mono text-sm">{cost.mining_revenue?.yearly_btc || '0'}</span>
+                    <span className="font-mono text-sm">{formatBtc(cost.mining_revenue?.yearly_btc, btcUnit)}</span>
                   </div>
                 </div>
                 <div className="pt-4 border-t">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Sats/kWh</span>
-                    <span className="font-medium">{formatNumber(cost.efficiency_metrics?.sats_per_kwh, 4)}</span>
+                    <span className="font-medium">{formatSatsPerKwh(cost.efficiency_metrics?.sats_per_kwh)}</span>
                   </div>
                 </div>
               </CardContent>
@@ -1418,11 +1404,11 @@ export default function AnalyticsDashboard() {
             </CardHeader>
             <CardContent>
               <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-                <span>BTC Price: {formatCurrency(cost.mining_revenue?.btc_price || 0)}</span>
+                <span>BTC Price: {formatMoney(cost.mining_revenue?.btc_price)}</span>
                 <span>•</span>
-                <span>Network Hashrate: {cost.assumptions?.network_hashrate_ehs || 0} EH/s</span>
+                <span>Network Hashrate: {formatHashrate(cost.assumptions?.network_hashrate_ehs, 'EH/s')}</span>
                 <span>•</span>
-                <span>Block Reward: {cost.assumptions?.btc_per_block || 0} BTC</span>
+                <span>Block Reward: {formatBtc(cost.assumptions?.btc_per_block)}</span>
                 <span>•</span>
                 <span>Blocks/Day: {cost.assumptions?.blocks_per_day || 0}</span>
               </div>
