@@ -6,7 +6,6 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
-  formatAxisDifficulty,
   formatDate,
   formatDifficulty,
   formatHashrate,
@@ -29,7 +28,7 @@ import {
 } from 'lucide-react'
 
 const BEST_SHARES_SERIES = [
-  { key: 'bestEver', name: 'Best ever', metric: 'shares', type: 'area', format: formatDifficulty, tickFormat: formatAxisDifficulty },
+  { key: 'bestEver', name: 'Best ever', metric: 'shares', type: 'area', format: formatDifficulty, tickFormat: formatDifficulty },
   { key: 'bestSession', name: 'Best session', metric: 'shares', dashed: true, format: formatDifficulty },
 ]
 
@@ -145,8 +144,8 @@ function TopSharesTable({ topShares }) {
                         {i + 1}
                       </span>
                     </TableCell>
-                    <TableCell className="font-mono text-xs font-bold sm:text-sm">
-                      {share.difficulty_formatted}
+                    <TableCell className="whitespace-nowrap font-mono text-xs font-bold sm:text-sm">
+                      {formatDifficulty(share.difficulty)}
                       <span className="block text-[10px] font-normal text-muted-foreground sm:hidden">
                         {share.device_name || 'Unknown'}
                       </span>
