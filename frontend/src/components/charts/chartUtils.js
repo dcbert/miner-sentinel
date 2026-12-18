@@ -40,10 +40,13 @@ export function niceTicks(min, max, maxTicks = 5) {
   return { ticks, domain: [ticks[0], ticks[ticks.length - 1]] }
 }
 
-/** Y axis width in px that fits the longest tick label. */
+/** Keep a tick label on one line: Recharts wraps text at plain spaces. */
+export const noWrap = (label) => String(label).replace(/ /g, '\u00a0')
+
+/** Y axis width in px that fits the longest tick label at 12 px, plus the tick gap. */
 export function axisWidth(ticks, format) {
   const longest = ticks.reduce((n, t) => Math.max(n, String(format(t)).length), 0)
-  return Math.min(Math.max(longest * 7 + 12, 40), 110)
+  return Math.min(Math.max(longest * 7.5 + 16, 44), 140)
 }
 
 /**

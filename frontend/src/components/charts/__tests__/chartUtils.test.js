@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { axisWidth, breakGaps, formatTempTick, niceTicks } from '../chartUtils'
+import { axisWidth, noWrap, breakGaps, formatTempTick, niceTicks } from '../chartUtils'
 
 describe('niceTicks', () => {
   it('returns round ticks that cover the data, at most 5', () => {
@@ -34,6 +34,12 @@ describe('formatTempTick', () => {
   it('shows decimals only for fractional ticks', () => {
     expect(formatTempTick(60)).toBe('60 °C')
     expect(formatTempTick(32.5)).toBe('32.5 °C')
+  })
+})
+
+describe('noWrap', () => {
+  it('replaces plain spaces so a label stays on one line', () => {
+    expect(noWrap('550 GH/s')).toBe('550\u00a0GH/s')
   })
 })
 
