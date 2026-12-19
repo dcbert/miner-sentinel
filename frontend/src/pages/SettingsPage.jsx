@@ -64,6 +64,9 @@ import {
   Download,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+const SETTINGS_TABS = ['devices', 'collector', 'notifications', 'appearance', 'about']
 
 export default function SettingsPage() {
   // Device management (unified registry)
@@ -134,7 +137,11 @@ export default function SettingsPage() {
   const [collectorStatus, setCollectorStatus] = useState(null)
   const [savingSettings, setSavingSettings] = useState(false)
   const [collectorDirty, setCollectorDirty] = useState(false)
-  const [settingsTab, setSettingsTab] = useState('devices')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [settingsTab, setSettingsTabState] = useState(() => {
+    const tab = searchParams.get('tab')
+    return SETTINGS_TABS.includes(tab) ? tab : 'devices'
+  })
   const [pendingTab, setPendingTab] = useState(null)
   const { theme, setTheme } = useTheme()
 
@@ -216,6 +223,11 @@ export default function SettingsPage() {
   const updateCollectorSettings = (next) => {
     setCollectorSettings(next)
     setCollectorDirty(true)
+  }
+
+  const setSettingsTab = (next) => {
+    setSettingsTabState(next)
+    setSearchParams({ tab: next }, { replace: true })
   }
 
   const requestTabChange = (next) => {
