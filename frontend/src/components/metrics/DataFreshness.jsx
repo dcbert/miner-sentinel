@@ -1,4 +1,4 @@
-import { formatRelativeTime, getFreshnessState } from '@/lib/formatters'
+import { formatDateTime, formatRelativeTime, getFreshnessState } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
 import { Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -33,16 +33,7 @@ export default function DataFreshness({
     unknown: 'text-muted-foreground',
   }[state]
 
-  const absolute =
-    updatedAt != null
-      ? new Date(updatedAt).toLocaleString(undefined, {
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        })
-      : null
+  const absolute = updatedAt != null ? formatDateTime(updatedAt) : null
 
   return (
     <div

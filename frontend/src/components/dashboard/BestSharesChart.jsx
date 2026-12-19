@@ -1,4 +1,5 @@
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { formatDifficulty, formatHashrate } from '@/lib/formatters'
 import { getChartTimeAxisConfig } from '@/lib/timeRange'
 
 export default function BestSharesChart({
@@ -6,8 +7,6 @@ export default function BestSharesChart({
   rangeHours = 24,
   formatAxisDifficulty,
   formatAxisHashrate,
-  formatHashrate,
-  formatNumber,
 }) {
   const timeAxis = getChartTimeAxisConfig(rangeHours)
 
@@ -74,10 +73,7 @@ export default function BestSharesChart({
                     <div className="flex flex-col">
                       <span className="text-[0.70rem] uppercase text-muted-foreground">Bitaxe Best Share</span>
                       <span className="font-bold text-chart-4 text-lg">
-                        {bitaxeBestShare >= 1000000 ?
-                          `${(bitaxeBestShare / 1000000).toFixed(1)}M` :
-                          formatNumber(bitaxeBestShare, 0)
-                        }
+                        {formatDifficulty(bitaxeBestShare)}
                       </span>
                       {bitaxeDeviceName && (
                         <div className="flex items-center gap-1 mt-1">
@@ -92,10 +88,7 @@ export default function BestSharesChart({
                     <div className="flex flex-col">
                       <span className="text-[0.70rem] uppercase text-muted-foreground">Avalon Best Share</span>
                       <span className="font-bold text-chart-2 text-lg">
-                        {avalonBestShare >= 1000000 ?
-                          `${(avalonBestShare / 1000000).toFixed(1)}M` :
-                          formatNumber(avalonBestShare, 0)
-                        }
+                        {formatDifficulty(avalonBestShare)}
                       </span>
                       {avalonDeviceName && (
                         <div className="flex items-center gap-1 mt-1">

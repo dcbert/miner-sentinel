@@ -1,7 +1,8 @@
 import { Badge } from '@/components/ui/badge'
+import { formatDifficulty, formatHashrate, formatNumber, formatPercent, formatShares, formatTemp } from '@/lib/formatters'
 import StatsCard, { StatRow } from './StatsCard'
 
-export function PoolStatsCard({ pool, formatHashrate, formatNumber }) {
+export function PoolStatsCard({ pool }) {
   return (
     <StatsCard
       title="Pool Statistics"
@@ -18,18 +19,18 @@ export function PoolStatsCard({ pool, formatHashrate, formatNumber }) {
       <div className="flex justify-between items-center">
         <span className="text-sm text-muted-foreground">Stale Share Rate</span>
         <span className={`font-medium ${(pool.performance.stale_rate || 0) > 2 ? 'text-destructive' : 'text-green-500'}`}>
-          {formatNumber(pool.performance.stale_rate || 0, 1)}%
+          {formatPercent(pool.performance.stale_rate || 0)}
         </span>
       </div>
       <StatRow
         label="Network Difficulty"
-        value={pool.current.network_difficulty ? formatNumber(pool.current.network_difficulty / 1000000000000, 2) + 'T' : 'N/A'}
+        value={formatDifficulty(pool.current.network_difficulty)}
       />
     </StatsCard>
   )
 }
 
-export function HardwareStatsCard({ hardware, analytics, formatNumber }) {
+export function HardwareStatsCard({ hardware, analytics }) {
   return (
     <StatsCard
       title="Hardware Status"
@@ -38,7 +39,7 @@ export function HardwareStatsCard({ hardware, analytics, formatNumber }) {
       <div className="flex justify-between items-center">
         <span className="text-sm text-muted-foreground">Average Temperature</span>
         <div className="flex items-center gap-2">
-          <span className="font-medium">{formatNumber(hardware.current.avg_temperature_c, 1)}°C</span>
+          <span className="font-medium">{formatTemp(hardware.current.avg_temperature_c, 1)}</span>
           <Badge variant={hardware.current.avg_temperature_c > 70 ? 'destructive' : 'secondary'}>
             {hardware.current.avg_temperature_c > 70 ? 'Hot' : 'OK'}
           </Badge>
@@ -50,7 +51,7 @@ export function HardwareStatsCard({ hardware, analytics, formatNumber }) {
       />
       <StatRow
         label="Uptime"
-        value={`${formatNumber(hardware.health.uptime_percentage || 100, 1)}%`}
+        value={formatPercent(hardware.health.uptime_percentage || 100)}
       />
       <StatRow
         label="Active Devices"
@@ -60,7 +61,7 @@ export function HardwareStatsCard({ hardware, analytics, formatNumber }) {
   )
 }
 
-export function PeriodStatsCard({ mining, periods, selectedPeriod, formatHashrate, formatShares, getBestShare, formatNumber }) {
+export function PeriodStatsCard({ mining, periods, selectedPeriod, getBestShare }) {
   return (
     <StatsCard
       title="Period Summary"
