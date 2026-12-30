@@ -39,6 +39,7 @@ Notification channels, rules, re-alert interval and quiet hours are in **Setting
 | `MINERSENTINEL_VERSION` | `latest` | image tag used by `docker-compose.prod.yml`, for example `v1.2.0` |
 | `DEFAULT_USERNAME`, `DEFAULT_PASSWORD`, `DEFAULT_EMAIL` | `satoshi`, `21millionBTC!`, `satoshi@example.com` | first admin, created only while the database has **no user at all**; later they have no effect. The public default password must be changed after the first login. The production compose has no default password: `DEFAULT_PASSWORD` is required |
 | `DATA_SERVICE_URL` | `http://data-service:5000` | where the API reaches the data service |
+| `BACKEND_HOST` | `backend` | host name of the API container, read by the production web app image (port 8000) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `DISCORD_WEBHOOK_URL`, `NTFY_URL`, `NTFY_TOKEN`, `GOTIFY_URL`, `GOTIFY_TOKEN`, `ALERT_WEBHOOK_URL` | empty | fallback values for alert channels, see [Alerts](../guide/alerts) |
 | `VITE_API_BASE_URL` | `http://localhost:8000` | API address for the frontend development server |
 
