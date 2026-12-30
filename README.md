@@ -31,9 +31,9 @@ MinerSentinel watches the Bitcoin miners on your home network from one dashboard
 
 ## Screenshots
 
-| Overview | Mining | Device details |
+| Overview | Mining | Miner details |
 |----------|--------|----------------|
-| ![Overview](docs/images/overview-dashboard.png) | ![Mining](docs/images/mining-dashboard.png) | ![Device](docs/images/device-details.png) |
+| ![Overview](docs/images/overview-dashboard.png) | ![Mining](docs/images/mining-dashboard.png) | ![Miner](docs/images/device-details.png) |
 
 | Controls | Activity | Analytics |
 |----------|----------|-----------|
