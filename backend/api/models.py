@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils import timezone
 
+from .user_models import LoginAttempt, UserSecurity  # noqa: F401
+
 
 # ---------------------------------------------------------------------------
 # Unified multi-make device + pool models
@@ -165,6 +167,66 @@ class DeviceSystemInfo(models.Model):
         return f"{self.device} System Info at {self.recorded_at}"
 
 
+class FirmwareRelease(models.Model):
+    """Latest upstream firmware release per family, cached by the data-service."""
+
+    family = models.CharField(max_length=32, unique=True)
+    latest_version = models.CharField(max_length=100, blank=True, null=True)
+    release_url = models.CharField(max_length=500, blank=True, null=True)
+    published_at = models.DateTimeField(blank=True, null=True)
+    checked_at = models.DateTimeField(blank=True, null=True)
+    last_success_at = models.DateTimeField(blank=True, null=True)
+    error = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'firmware_releases'
+
+    def __str__(self):
+        return f"{self.family}: {self.latest_version}"
+
+
+class TuningRun(models.Model):
+    """One guided auto-tune run. Written by the data-service, read by the API."""
+
+    STATUS_RUNNING = 'running'
+    STATUS_CHOICES = [
+        ('running', 'Running'),
+        ('restoring', 'Restoring'),
+        ('completed', 'Completed'),
+        ('cancelled', 'Cancelled'),
+        ('aborted', 'Aborted'),
+        ('failed', 'Failed'),
+        ('interrupted', 'Interrupted'),
+        ('reverted', 'Reverted'),
+    ]
+
+    device = models.ForeignKey(
+        Device, on_delete=models.SET_NULL, null=True, blank=True, related_name='tuning_runs',
+    )
+    device_make = models.CharField(max_length=32)
+    device_key = models.CharField(max_length=64)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default='running', db_index=True)
+    goal = models.CharField(max_length=16)
+    limits = models.JSONField(default=dict, blank=True)
+    timing = models.JSONField(default=dict, blank=True)
+    original = models.JSONField(default=dict, blank=True)
+    steps = models.JSONField(default=list, blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True, default='')
+    restored = models.BooleanField(null=True, blank=True)
+    started_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'tuning_runs'
+        ordering = ['-id']
+        indexes = [models.Index(fields=['device_make', 'device_key', '-id'], name='tuning_run_device_idx')]
+
+    def __str__(self):
+        return f"tune {self.device_make}:{self.device_key} {self.status}"
+
+
 class AlertEvent(models.Model):
     """
     Persisted activity / alert journal (control audits + collector alerts).
@@ -307,7 +369,7 @@ class PoolStats(models.Model):
         return f"{self.pool_type}:{self.pool_address} {self.hashrate_1m_ghs} GH/s at {self.recorded_at}"
 
 
-# Default per-event notification rules (user can toggle/tune via Settings → Notifications)
+# Default per-event notification rules (user can toggle/tune via Settings → Alerts)
 DEFAULT_NOTIFICATION_RULES = {
     'device_offline': {
         'enabled': True,
@@ -324,7 +386,7 @@ DEFAULT_NOTIFICATION_RULES = {
     'hashrate_stagnation': {
         'enabled': True,
         'label': 'Hashrate stagnation',
-        'description': 'Alert when hashrate stays flat across multiple polls',
+        'description': 'Alert when hashrate stays flat for too long',
         'threshold_collections': 3,
         'tolerance_ghs': 0.1,
         'severity': 'warn',
@@ -345,7 +407,7 @@ DEFAULT_NOTIFICATION_RULES = {
     'temperature_high': {
         'enabled': True,
         'label': 'High temperature',
-        'description': 'Alert when device temperature stays above threshold across polls',
+        'description': 'Alert when device temperature stays above threshold',
         'threshold_c': 80.0,
         'duration_polls': 2,
         'severity': 'critical',
@@ -375,6 +437,25 @@ DEFAULT_NOTIFICATION_RULES = {
         'description': 'Alert when live hashrate falls below expected by a configured percent',
         'drop_percent': 30.0,
         'severity': 'warn',
+    },
+    'block_found': {
+        'enabled': True,
+        'label': 'Block found',
+        'description': 'Alert when a share reaches the network difficulty or a miner counts a new block',
+        'severity': 'critical',
+    },
+    'near_miss': {
+        'enabled': False,
+        'label': 'Near miss',
+        'description': 'Alert when a new best share reaches a percent of the network difficulty',
+        'percent': 10.0,
+        'severity': 'info',
+    },
+    'weekly_summary': {
+        'enabled': False,
+        'label': 'Weekly summary',
+        'description': 'Send hashrate, uptime, best share and energy cost once a week',
+        'severity': 'info',
     },
 }
 
@@ -431,6 +512,12 @@ def merge_notification_rules(raw):
                 try:
                     p = float(user.get('drop_percent', entry['drop_percent']))
                     entry['drop_percent'] = max(5.0, min(95.0, p))
+                except (TypeError, ValueError):
+                    pass
+            if key == 'near_miss':
+                try:
+                    p = float(user.get('percent', entry['percent']))
+                    entry['percent'] = max(0.1, min(99.0, p))
                 except (TypeError, ValueError):
                     pass
         merged[key] = entry
@@ -618,6 +705,11 @@ class CollectorSettings(models.Model):
         help_text="Days to keep resolved AlertEvents (0 = forever; open alerts never pruned)",
     )
 
+    firmware_check_enabled = models.BooleanField(
+        default=True,
+        help_text="Check GitHub for newer miner firmware (calls api.github.com every 12 hours)",
+    )
+
     # Cost Analysis Settings
     energy_rate = models.DecimalField(
         max_digits=10,
@@ -635,6 +727,22 @@ class CollectorSettings(models.Model):
         ],
         default='USD',
         help_text="Currency for energy costs"
+    )
+    energy_second_rate_enabled = models.BooleanField(
+        default=False,
+        help_text="Use a second price for a part of the day",
+    )
+    energy_second_rate = models.DecimalField(
+        max_digits=10,
+        decimal_places=4,
+        default=0.12,
+        help_text="Energy cost per kWh during the second price period",
+    )
+    energy_second_rate_start = models.CharField(
+        max_length=5, default='23:00', help_text="Second price starts (HH:MM, local time)",
+    )
+    energy_second_rate_end = models.CharField(
+        max_length=5, default='07:00', help_text="Second price ends (HH:MM, local time)",
     )
     show_revenue_stats = models.BooleanField(
         default=True,

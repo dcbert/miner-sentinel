@@ -19,7 +19,7 @@ def api_client():
 
 @pytest.fixture
 def user(db):
-    return User.objects.create_user(username='ctrluser', password='testpass123')
+    return User.objects.create_superuser(username='ctrluser', password='testpass123')
 
 
 @pytest.fixture
@@ -362,3 +362,116 @@ class TestSeedLabDevices:
         # Idempotent
         call_command('seed_lab_devices', stdout=out)
         assert Device.objects.filter(ip_address='192.168.1.7').count() == 1
+
+
+class TestLimitsAndTune:
+    @patch('requests.request')
+    def test_limits_proxies_to_data_service(self, mock_req, auth_client, online_bitaxe):
+        mock_req.return_value = MagicMock(status_code=200, json=lambda: {'ok': True, 'limits': {'max_frequency': 690}})
+        resp = auth_client.get('/api/devices/bitaxe/bitaxe-lab-7/limits/')
+        assert resp.status_code == 200
+        assert resp.data['limits']['max_frequency'] == 690
+        assert mock_req.call_args[0][1].endswith('/control/limits')
+
+    def test_limits_refused_for_avalon(self, auth_client, online_avalon):
+        resp = auth_client.get('/api/devices/avalon/avalon-mini-3s/limits/')
+        assert resp.status_code == 400
+
+    @patch('requests.request')
+    def test_tune_start_proxies_and_logs(self, mock_req, auth_client, online_bitaxe):
+        mock_req.return_value = MagicMock(status_code=200, json=lambda: {'ok': True, 'run_id': 3, 'status': 'running'})
+        resp = auth_client.post(
+            '/api/devices/bitaxe/bitaxe-lab-7/tune/',
+            {'goal': 'hashrate', 'limits': {'max_temp_c': 62}, 'settle_s': 60, 'sample_s': 60},
+            format='json',
+        )
+        assert resp.status_code == 200
+        sent = mock_req.call_args[1]['json']
+        assert sent['goal'] == 'hashrate' and sent['limits'] == {'max_temp_c': 62}
+        assert sent['timing'] == {'settle_s': 60.0, 'sample_s': 60.0}
+        assert AlertEvent.objects.filter(event_type='tune_requested', device=online_bitaxe).exists()
+
+    @patch('requests.request')
+    def test_tune_start_rejects_tiny_timing(self, mock_req, auth_client, online_bitaxe):
+        resp = auth_client.post(
+            '/api/devices/bitaxe/bitaxe-lab-7/tune/', {'goal': 'hashrate', 'settle_s': 1}, format='json',
+        )
+        assert resp.status_code == 400
+        mock_req.assert_not_called()
+
+    def test_tune_start_rejects_offline(self, auth_client, offline_bitaxe):
+        resp = auth_client.post(
+            '/api/devices/bitaxe/bitaxe-offline/tune/', {'goal': 'hashrate'}, format='json',
+        )
+        assert resp.status_code == 409
+
+    def test_tune_unsupported_make(self, auth_client, db):
+        Device.objects.create(
+            device_id='nm-1', name='NM', make=Device.MAKE_NMAXE, ip_address='192.168.1.50',
+            is_active=True, last_seen_at=timezone.now(),
+        )
+        resp = auth_client.get('/api/devices/nmaxe/nm-1/tune/')
+        assert resp.status_code == 400
+
+    @patch('requests.request')
+    def test_tune_status_and_cancel(self, mock_req, auth_client, online_bitaxe):
+        mock_req.return_value = MagicMock(status_code=200, json=lambda: {'ok': True, 'run': None})
+        assert auth_client.get('/api/devices/bitaxe/bitaxe-lab-7/tune/').status_code == 200
+        mock_req.return_value = MagicMock(status_code=200, json=lambda: {'ok': True, 'status': 'cancelling'})
+        resp = auth_client.post('/api/devices/bitaxe/bitaxe-lab-7/tune/cancel/')
+        assert resp.status_code == 200
+        assert mock_req.call_args[0][1].endswith('/tune/cancel')
+
+    def test_tune_requires_auth(self, api_client, online_bitaxe):
+        assert api_client.get('/api/devices/bitaxe/bitaxe-lab-7/tune/').status_code in (401, 403)
+
+
+@pytest.mark.django_db
+def test_tuning_run_model_roundtrip(online_bitaxe):
+    from api.models import TuningRun
+    run = TuningRun.objects.create(
+        device=online_bitaxe, device_make='bitaxe', device_key='bitaxe-lab-7', goal='hashrate',
+        original={'frequency': 525, 'voltage': 1100}, steps=[{'index': 0}],
+    )
+    run.refresh_from_db()
+    assert run.status == 'running' and run.original['frequency'] == 525
+
+
+@pytest.mark.django_db
+class TestPoolInUse:
+    def _sample(self, address, minutes_ago, **extra):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from api.models import PoolStats
+
+        PoolStats.objects.create(
+            pool_type='ckpool', pool_address=address,
+            recorded_at=timezone.now() - timedelta(minutes=minutes_ago), **extra,
+        )
+
+    def test_latest_sample_is_of_the_configured_address(self, auth_client):
+        from api.models import CollectorSettings
+
+        config = CollectorSettings.get_settings()
+        config.pool_type = 'ckpool'
+        config.ckpool_address = 'bc1qmine'
+        config.save()
+        self._sample('bc1qmine', 5, workers=1)
+        self._sample('bc1qold', 1, workers=9)
+
+        latest = auth_client.get('/api/pool/stratum-compare/').data['selected_pool']['latest']
+        assert latest['pool_address'] == 'bc1qmine'
+
+        config.ckpool_address = ''
+        config.save()
+        latest = auth_client.get('/api/pool/stratum-compare/').data['selected_pool']['latest']
+        assert latest['pool_address'] == 'bc1qold'
+
+    def test_a_reset_share_counter_is_not_a_negative_increase(self, auth_client):
+        self._sample('bc1qmine', 5, shares=500)
+        self._sample('bc1qmine', 1, shares=20)
+
+        stats = auth_client.get('/api/pool/statistics/?pool_type=ckpool&pool_address=bc1qmine').data
+        assert stats['total_shares'] == 0

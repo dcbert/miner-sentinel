@@ -1,5 +1,9 @@
 from django.contrib import admin
+from django.contrib.auth import admin as auth_admin  # noqa: F401  registers User and Group
+from django.contrib.auth.models import Group, User
+from django.http import HttpResponseForbidden
 
+from .auth_backend import LimitedAdminLoginForm
 from .models import (
     AlertEvent,
     CollectorSettings,
@@ -9,6 +13,14 @@ from .models import (
     DeviceSystemInfo,
     PoolStats,
 )
+
+# Users are managed in the app, where the password rules and the last-admin rule apply
+admin.site.unregister(User)
+admin.site.unregister(Group)
+admin.site.login_form = LimitedAdminLoginForm
+admin.site.has_permission = lambda request: request.user.is_active and request.user.is_superuser
+admin.site.password_change = lambda request, extra_context=None: HttpResponseForbidden(
+    'Change your password in MinerSentinel: Settings, Users.')
 
 
 @admin.register(Device)

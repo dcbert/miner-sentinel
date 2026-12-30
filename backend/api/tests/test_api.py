@@ -29,7 +29,7 @@ def api_client():
 
 @pytest.fixture
 def user(db):
-    return User.objects.create_user(username='testuser', password='testpass123')
+    return User.objects.create_superuser(username='testuser', password='testpass123')
 
 
 @pytest.fixture
@@ -47,6 +47,7 @@ def bitaxe_device(db):
         protocol=Device.PROTOCOL_HTTP_AXEOS,
         ip_address='192.168.1.10',
         is_active=True,
+        last_seen_at=timezone.now(),
     )
 
 
@@ -65,6 +66,7 @@ def avalon_device(db):
         ip_address='192.168.1.20',
         port=4028,
         is_active=True,
+        last_seen_at=timezone.now(),
     )
 
 
@@ -462,11 +464,13 @@ class TestNetworkDataEndpoints:
 
     def test_trigger_poll_success(self, auth_client):
         mock_resp = MagicMock(ok=True)
-        mock_resp.json.return_value = {'status': 'ok', 'polled': 2}
+        mock_resp.json.return_value = {'poll_id': 4, 'already_running': False}
         with patch('requests.post', return_value=mock_resp):
             resp = auth_client.post('/api/settings/collector/poll/')
-        assert resp.status_code == 200
+        assert resp.status_code == 202
         assert resp.data['success'] is True
+        assert resp.data['poll_id'] == 4
+        assert resp.data['already_running'] is False
 
 
 # ---------------------------------------------------------------------------
@@ -497,6 +501,9 @@ class TestDetailedAnalytics:
         assert resp.status_code == 200
         assert resp.data['energy_analysis']['current_power_watts'] > 0
         assert resp.data['device_comparison']['total_devices'] == 1
+        row = resp.data['device_comparison']['devices'][0]
+        for key in ('is_active', 'last_seen_at', 'error_message'):
+            assert key in row
         assert resp.data['best_difficulty_prediction']['all_time_best_difficulty'] == 123456789
 
     def test_with_full_mixed_data(self, auth_client, bitaxe_device, avalon_device,

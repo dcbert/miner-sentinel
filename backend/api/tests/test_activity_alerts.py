@@ -9,7 +9,7 @@ from api.models import AlertEvent, CollectorSettings, Device, merge_notification
 
 @pytest.fixture
 def auth_client(db):
-    user = User.objects.create_user(username='activity-user', password='p')
+    user = User.objects.create_superuser(username='activity-user', password='p')
     client = APIClient()
     client.force_authenticate(user=user)
     return client
