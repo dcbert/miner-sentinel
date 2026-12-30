@@ -1,0 +1,25 @@
+{
+  "api": 1,
+  "mode": "embedded",
+  "platform": "nano3s-k230",
+  "firmware": {
+    "name": "mujina-minerd",
+    "distribution": "ixOS",
+    "version": "v6.0.0",
+    "build": "abc1234",
+    "update": "bundle"
+  },
+  "device": {
+    "model": "Avalon Nano 3S",
+    "can_reboot": true,
+    "can_restart_miner": false
+  },
+  "network": {
+    "interface": "wlan0",
+    "type": "wifi",
+    "ip": "192.0.2.10",
+    "link_mbps": null,
+    "rssi_dbm": -55
+  },
+  "boards": []
+}

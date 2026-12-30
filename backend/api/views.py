@@ -859,6 +859,14 @@ CONTROL_CAPABILITIES = {
     },
 }
 
+
+def _capabilities(device):
+    # Mujina firmware is read-only so far, whatever the make supports
+    if device.protocol == Device.PROTOCOL_HTTP_MUJINA:
+        return {}
+    return CONTROL_CAPABILITIES.get(device.make, {})
+
+
 CONTROL_CONFIRM_ACTIONS = frozenset({'reboot', 'set_pool', 'workmode'})
 
 
@@ -926,7 +934,7 @@ def device_capabilities(request, make, device_id):
     except Device.DoesNotExist:
         return Response({'detail': 'Device not found'}, status=status.HTTP_404_NOT_FOUND)
 
-    caps = dict(CONTROL_CAPABILITIES.get(device.make, {}))
+    caps = dict(_capabilities(device))
     if not caps:
         caps = {k: False for k in (
             'reboot', 'fan', 'frequency', 'voltage', 'pause', 'resume', 'set_pool', 'workmode', 'autotune',
@@ -965,7 +973,7 @@ def device_control(request, make, device_id):
     if not action:
         return Response({'error': 'action is required'}, status=status.HTTP_400_BAD_REQUEST)
 
-    caps = CONTROL_CAPABILITIES.get(device.make, {})
+    caps = _capabilities(device)
     if not caps.get(action):
         return Response(
             {'error': f'Action "{action}" is not supported for {device.make}'},
@@ -1034,12 +1042,13 @@ def _proxy_data_service(method, path, *, json=None, params=None, timeout=30):
     return Response(data, status=resp.status_code)
 
 
-def _tune_device(make, device_id, *, need_online=False):
+def _tune_device(make, device_id, *, need_online=False, cancelling=False):
     try:
         device = Device.objects.get(make=make, device_id=device_id)
     except Device.DoesNotExist:
         return None, Response({'detail': 'Device not found'}, status=status.HTTP_404_NOT_FOUND)
-    if not CONTROL_CAPABILITIES.get(device.make, {}).get('autotune'):
+    # A run can always be stopped, also when the firmware was changed meanwhile
+    if not cancelling and not _capabilities(device).get('autotune'):
         return None, Response(
             {'error': f'Auto-tune is not supported for {device.make}'}, status=status.HTTP_400_BAD_REQUEST,
         )
@@ -1060,7 +1069,7 @@ def device_limits(request, make, device_id):
         device = Device.objects.get(make=make, device_id=device_id)
     except Device.DoesNotExist:
         return Response({'detail': 'Device not found'}, status=status.HTTP_404_NOT_FOUND)
-    if not CONTROL_CAPABILITIES.get(device.make, {}).get('frequency'):
+    if not _capabilities(device).get('frequency'):
         return Response({'error': f'No limits for {device.make}'}, status=status.HTTP_400_BAD_REQUEST)
     return _proxy_data_service(
         'GET', '/control/limits', params={'make': device.make, 'device_id': device.device_id},
@@ -1128,7 +1137,7 @@ def device_tune(request, make, device_id):
 @api_view(['POST'])
 @permission_classes([AdminWrites])
 def device_tune_cancel(request, make, device_id):
-    device, err = _tune_device(make, device_id)
+    device, err = _tune_device(make, device_id, cancelling=True)
     if err:
         return err
     resp = _proxy_data_service('POST', '/tune/cancel', json={'make': device.make, 'device_id': device.device_id})
@@ -1200,7 +1209,7 @@ def advisor_view(request):
     now = timezone.now()
 
     for device in Device.objects.filter(is_active=True).order_by('name'):
-        caps = CONTROL_CAPABILITIES.get(device.make, {})
+        caps = _capabilities(device)
         age = None
         if device.last_seen_at:
             age = (now - device.last_seen_at).total_seconds()

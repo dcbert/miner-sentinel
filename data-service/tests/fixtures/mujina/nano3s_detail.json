@@ -1,0 +1,26 @@
+{
+  "ipc_connected": true,
+  "paused": false,
+  "asics_total": 12,
+  "ghsmm": 5600,
+  "ghsspd": 5370,
+  "spd_dh": 1.2,
+  "temp_avg": 78.5,
+  "temp_max": 84.0,
+  "pll_freq_commanded": [
+    320,
+    340,
+    360,
+    380
+  ],
+  "voltage_mv_commanded": 3400,
+  "ina_bus_v": 28.0,
+  "ina_current_a": 3.77,
+  "ina_power_w": 105.5,
+  "shares_found": 46,
+  "shares_accepted": 42,
+  "shares_rejected": 2,
+  "difficulty": 8192.0,
+  "best_share_diff": 1234567.0,
+  "chips": []
+}

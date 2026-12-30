@@ -23,6 +23,22 @@ export const SUPPORTED_MAKES = [
   { value: 'nerdnos', label: 'NerdNOS' },
 ]
 
+/** Firmware choices of a make, by the protocol MinerSentinel uses to read it. The first is the default. */
+const FIRMWARES = {
+  avalon: [
+    { protocol: 'cgminer_tcp', label: 'Original (Canaan)' },
+    { protocol: 'http_mujina', label: 'Mujina (ixOS)' },
+  ],
+}
+
+export function firmwareOptions(make) {
+  return FIRMWARES[make] || []
+}
+
+export function defaultProtocol(make) {
+  return firmwareOptions(make)[0]?.protocol
+}
+
 /** Max age of last_seen_at to still count as online (≈ a few poll cycles). */
 export const ONLINE_MAX_AGE_MS = 10 * 60 * 1000
 

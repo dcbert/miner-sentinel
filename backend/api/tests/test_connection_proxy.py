@@ -33,7 +33,7 @@ def test_proxies_only_the_probe_fields(auth_client):
     assert response.json() == {'ok': True, 'model': 'BM1370'}
     method, url = request.call_args.args
     assert (method, url.rsplit('/', 1)[-1]) == ('POST', 'test-connection')
-    assert request.call_args.kwargs['json'] == {'make': 'bitaxe', 'ip_address': '192.168.1.50', 'port': None}
+    assert request.call_args.kwargs['json'] == {'make': 'bitaxe', 'ip_address': '192.168.1.50', 'port': None, 'protocol': None}
 
 
 def test_data_service_down(auth_client):

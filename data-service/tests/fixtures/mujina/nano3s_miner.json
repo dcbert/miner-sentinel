@@ -1,0 +1,80 @@
+{
+  "uptime_secs": 86400,
+  "hashrate": 5600000000000,
+  "shares_submitted": 46,
+  "paused": false,
+  "boards": [
+    {
+      "name": "nano3s-0",
+      "model": "Avalon Nano3s",
+      "serial": "nano3s-0",
+      "fans": [
+        {
+          "name": "fan0",
+          "rpm": 2310,
+          "percent": 45,
+          "target_percent": null
+        }
+      ],
+      "temperatures": [
+        {
+          "name": "asic",
+          "temperature_c": 78.5
+        },
+        {
+          "name": "outlet",
+          "temperature_c": 61.0
+        }
+      ],
+      "powers": [
+        {
+          "name": "core",
+          "voltage_v": 3.4,
+          "current_a": 3.77,
+          "power_w": 105.5
+        },
+        {
+          "name": "input",
+          "voltage_v": 28.0,
+          "current_a": 3.77,
+          "power_w": 105.5
+        }
+      ],
+      "threads": [
+        {
+          "name": "chain",
+          "hashrate": 5600000000000,
+          "is_active": true
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "name": "backup.example:3333",
+      "url": "stratum+tcp://backup.example:3333",
+      "difficulty": 8192,
+      "connected": false,
+      "weight": 0,
+      "accepted": 2,
+      "rejected": 1,
+      "reject_reasons": [],
+      "hashrate_10m": 5200000000000,
+      "hashrate_1h": 5150000000000,
+      "shares_low_diff": 0
+    },
+    {
+      "name": "pool.example:3333",
+      "url": "stratum+tcp://pool.example:3333",
+      "difficulty": 8192,
+      "connected": true,
+      "weight": 100,
+      "accepted": 40,
+      "rejected": 1,
+      "reject_reasons": [],
+      "hashrate_10m": 5200000000000,
+      "hashrate_1h": 5150000000000,
+      "shares_low_diff": 0
+    }
+  ]
+}

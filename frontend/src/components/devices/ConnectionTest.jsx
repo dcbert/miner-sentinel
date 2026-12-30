@@ -4,9 +4,13 @@ import { Button } from '@/components/ui/button'
 import api from '@/lib/api'
 import { makeLabel } from '@/lib/devices'
 
-/** Runs the connection test for the dialog's values; a result only counts while they stay the same. */
-export function useConnectionTest({ open, make, ip_address, port }) {
-  const key = `${make}|${String(ip_address || '').trim()}|${port || ''}`
+/**
+ * Runs the connection test for the dialog's values; a result only counts while they stay the same.
+ * When the miner answers with another firmware than the chosen one, onProtocol gets the right protocol.
+ */
+export function useConnectionTest({ open, make, ip_address, port, protocol, onProtocol }) {
+  const keyFor = (p) => `${make}|${String(ip_address || '').trim()}|${p || ''}`
+  const key = keyFor(protocol)
   const [state, setState] = useState(null)
   const latest = useRef({ key, run: 0 })
   latest.current.key = key
@@ -26,13 +30,16 @@ export function useConnectionTest({ open, make, ip_address, port }) {
         make,
         ip_address: String(ip_address || '').trim(),
         port: port || null,
+        protocol,
       })
       result = res.data
     } catch (err) {
       result = { ok: false, error: err.response?.data?.error || 'The connection test could not run.' }
     }
     if (id !== latest.current.run || key !== latest.current.key) return null
-    setState({ key, result })
+    const found = result.ok && protocol ? result.protocol || protocol : protocol
+    setState({ key: keyFor(found), result })
+    if (found !== protocol) onProtocol?.(found)
     return result
   }
 

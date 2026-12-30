@@ -8,6 +8,7 @@ MinerSentinel collects data from four makes. Choose the make when you add a devi
 | [NMAxe](./nmaxe) | NMAxe, NMAxeGamma | HTTP, port 80 | no, add by hand | reboot, fan, frequency, voltage, pool |
 | [NerdNOS](./nerdnos) | NerdNOS (Metal Edition) | HTTP, port 80 | no, add by hand | none |
 | [Avalon](./avalon) | Avalon Nano 3, Nano 3S, Q | cgminer API, TCP port 4028 | yes | reboot, fan, work mode |
+| [Avalon, Mujina firmware](./avalon#mujina-firmware-ixos) | Avalon Nano 3S | HTTP, port 80 | yes | none |
 
 The database also accepts Antminer, Whatsminer, Braiins, Goldshell and IceRiver (through the API or the Django admin), but **no data is collected from them yet**, and Settings does not offer them.
 
@@ -26,6 +27,8 @@ For every make: hashrate, shares, best difficulty, uptime, pool, temperature, po
 | High temperature | yes | yes | yes | yes |
 | Fan not spinning | yes | yes | only if the firmware reports a fan speed | yes |
 | Hashrate below expected | yes | no | no | no |
+
+An Avalon with [Mujina firmware](./avalon#mujina-firmware-ixos) differs in two alerts: no auto-restart, but "hashrate below expected" works.
 
 See [Alerts](../guide/alerts) for thresholds.
 

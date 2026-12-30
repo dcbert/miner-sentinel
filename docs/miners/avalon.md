@@ -1,6 +1,6 @@
 # Avalon (Nano 3, Nano 3S, Q)
 
-Make: **Avalon**. Covers Canaan's home miners that speak the cgminer API: Avalon Nano 3, Nano 3S and Q.
+Make: **Avalon**. Covers Canaan's home miners that speak the cgminer API: Avalon Nano 3, Nano 3S and Q. A Nano 3S with the open-source [Mujina firmware](#mujina-firmware-ixos) is supported too.
 
 ## Connection
 
@@ -27,9 +27,35 @@ Make: **Avalon**. Covers Canaan's home miners that speak the cgminer API: Avalon
 
 The Q sends its hardware values under different names (`MM ID0:Summary` and `HBinfo`). MinerSentinel reads them since version 1.2.1 and uses the hash-board outlet temperature (`HBOTemp`). Version 1.2.0 and older show **0** for temperature, power, fan, frequency and voltage, so update if you see that.
 
+## Mujina firmware (ixOS)
+
+[Mujina](https://github.com/256foundation/mujina) is open-source miner firmware. [ixOS](https://github.com/IxTechCrypto/mujina) and other builds of it run on the Avalon **Nano 3S**. It has no cgminer API, so MinerSentinel reads its web API on **HTTP port 80**.
+
+**Add it:** choose the make **Avalon**. The **Firmware** field is set by the connection test, so you do not have to know which one is installed. **Discover LAN** finds the miner too.
+
+**You flashed a miner that is already in MinerSentinel?** Do not delete it. Open **Settings → Miners**, edit the miner, press **Test connection** and save. It keeps its ID and history.
+
+| Value | Source | Stored as |
+|---|---|---|
+| Hashrate | `/nano3s-detail` → `ghsspd` (measured) | GH/s |
+| Expected hashrate | `/nano3s-detail` → `ghsmm` (calculated from the clocks) | GH/s |
+| Shares, uptime | `/api/v0/miner` → `sources`, `uptime_secs` | count, seconds |
+| Best difficulty | `/nano3s-detail` → `best_share_diff`, starts again when the miner restarts | number |
+| Pool | `/api/v0/pools`, the connected pool with the highest weight | text |
+| Temperature | `/api/v0/miner` → `outlet`, else `asic` | °C |
+| Power, voltage | `/api/v0/miner` → `input` power, `core` voltage | W, V |
+| Fan | `/api/v0/miner` → first fan | RPM, % |
+| Frequency | `/nano3s-detail` → average of `pll_freq_commanded` (the value that was set, not measured) | MHz |
+| System | `/api/v0/system` → firmware name and version, model | text |
+
+- **Read-only.** Controls, auto-tune and automatic restart are not available with this firmware yet. Use the web page of the miner.
+- Blocks found are not reported by this firmware. The block alert still works from the best share.
+- The Mujina API can still change. If values disappear after a firmware update, [copy the diagnostics](../troubleshooting#capture-the-raw-output-of-a-miner) and open an issue.
+- Written from the source code of ixOS v6.0.0.
+
 ## Controls
 
-Sent as `ascset` commands on port 4028.
+Original firmware only. Sent as `ascset` commands on port 4028.
 
 | Control | What it does |
 |---|---|

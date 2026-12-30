@@ -12,7 +12,7 @@ def scanned_hosts(**kwargs):
         probed.append(ip)
         return None
 
-    with patch.object(discovery, '_probe_axeos', side_effect=fake_probe), \
+    with patch.object(discovery, '_probe_http', side_effect=fake_probe), \
             patch.object(discovery, '_probe_cgminer', return_value=None):
         discovery.discover_lan(**kwargs)
     return probed

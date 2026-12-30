@@ -12,7 +12,7 @@ PUBLIC_POOL_DOMAINS = (
 )
 
 # Default host names that are also make or model names
-GENERIC_VALUES = {'bitaxe', 'avalon', 'nmaxe', 'nerdnos', 'nerdqaxe', 'true', 'false', 'none', 'null'}
+GENERIC_VALUES = {'bitaxe', 'avalon', 'avalon nano 3s', 'nmaxe', 'nerdnos', 'nerdqaxe', 'true', 'false', 'none', 'null'}
 
 _WALLET = re.compile(
     r'(?<![A-Za-z0-9])'

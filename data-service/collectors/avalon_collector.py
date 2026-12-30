@@ -37,6 +37,7 @@ class AvalonCollector:
     """Collects data from Avalon home miners (Nano 3/3S, Q)."""
 
     MAKE = 'avalon'
+    DEFAULT_PORT = 4028
 
     def __init__(self, database_url):
         self.database_url = database_url
@@ -677,14 +678,18 @@ class AvalonCollector:
             ),
         )
 
+    def _read_miner(self, device_ip, port):
+        """Raw replies, in the order normalize_responses takes them."""
+        return tuple(
+            self._socket_request(device_ip, command, port=port)
+            for command in ('version', 'summary', 'estats', 'pools')
+        )
+
     def collect_device_data(self, device_id, device_ip, port=None):
         """Collect mining and hardware data from a single Avalon device."""
-        api_port = int(port or 4028)
+        api_port = int(port or self.DEFAULT_PORT)
         try:
-            version_info = self._socket_request(device_ip, 'version', port=api_port)
-            summary_info = self._socket_request(device_ip, 'summary', port=api_port)
-            stats_info = self._socket_request(device_ip, 'estats', port=api_port)
-            pools_info = self._socket_request(device_ip, 'pools', port=api_port)
+            replies = self._read_miner(device_ip, api_port)
 
             conn = self.get_db_connection()
             cursor = conn.cursor()
@@ -697,10 +702,7 @@ class AvalonCollector:
             cursor.close()
             conn.close()
 
-            snapshot = self.normalize_responses(
-                device_id, device_ip, device_name,
-                version_info, summary_info, stats_info, pools_info,
-            )
+            snapshot = self.normalize_responses(device_id, device_ip, device_name, *replies)
             device_db_id = self.writer.write_snapshot(snapshot)
             self.update_device_status(device_id, device_ip, True)
 
@@ -752,6 +754,6 @@ class AvalonCollector:
         for device in self.devices:
             device_id = device['device_id']
             device_ip = device['ip_address']
-            port = device.get('port') or 4028
+            port = device.get('port') or self.DEFAULT_PORT
             logger.info(f"Collecting data for Avalon device: {device_id} at {device_ip}:{port}")
             self.collect_device_data(device_id, device_ip, port=port)

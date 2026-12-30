@@ -1,5 +1,7 @@
 """Capability map: which control actions each miner make supports."""
 
+from collectors.mujina_collector import PROTOCOL_MUJINA
+
 # Actions shared across makes that expose write APIs.
 # Frontend uses this list to gate Controls UI (never show unsupported buttons).
 
@@ -64,8 +66,9 @@ ACTION_EVENT_TYPES = {
 }
 
 
-def capabilities_for_make(make: str) -> dict:
-    base = CAPABILITIES_BY_MAKE.get((make or '').lower(), {})
+def capabilities_for_make(make: str, protocol: str | None = None) -> dict:
+    # Mujina firmware is read-only so far, whatever the make supports
+    base = {} if protocol == PROTOCOL_MUJINA else CAPABILITIES_BY_MAKE.get((make or '').lower(), {})
     if not base:
         return {
             'reboot': False,
