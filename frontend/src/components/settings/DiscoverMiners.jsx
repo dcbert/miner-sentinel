@@ -56,12 +56,12 @@ export default function DiscoverMiners({ onAdded }) {
         <Input
           value={subnet}
           onChange={(e) => setSubnet(e.target.value)}
-          placeholder="Subnet, e.g. 192.168.0.0/24"
+          placeholder="e.g. 192.168.0.0/24"
           aria-label="Subnet to scan"
           aria-describedby="subnet-hint"
-          className="h-11 sm:h-10 sm:w-64"
+          className="h-11 min-w-0 sm:h-10 sm:w-64"
         />
-        <Button type="submit" variant="outline" disabled={searching} className="h-11 sm:h-10">
+        <Button type="submit" variant="outline" disabled={searching} className="h-11 shrink-0 sm:h-10">
           {searching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {searching ? 'Scanning…' : 'Discover LAN'}
         </Button>
