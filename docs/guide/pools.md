@@ -13,14 +13,18 @@ After saving, click **Trigger Manual Poll** once to see data right away.
 
 ## Per pool
 
-- **CKPool** reads `/users/<address>`: hashrate windows, workers, shares, best share, best ever, last share.
+- **CKPool** reads `/users/<address>`: hashrate windows, workers, shares, best share, best ever, last share. Any other pool that runs ckpool and serves `/users/<address>` works the same way: choose the custom server and enter its URL.
 - **Public Pool** reads `/api/client/<address>` and `/api/pool`: the sum of your workers' hashrate, workers, best difficulty, and the pool's total hashrate and miners. Shares and last-share time are not available.
 - **BTC PoW Lab** reads `/miner/<address>` and `/pool`: hashrate windows, workers online, accepted shares, best share, last share. A reply older than 5 minutes is treated as stale and ignored.
 - **Parasite** reads `/user/<address>`, `/pool-stats` and your history: hashrate windows computed from history, workers, best difficulty, last submission, pool hashrate and users. Shares are not available. Your miners point their stratum to `parasite.wtf:42069`. "User not found" usually means your stats are set to private.
 
 ## Stratum compare
 
-**Mining → Pool** shows each miner's primary and fallback stratum URL next to the selected pool, so you can spot a miner that points somewhere else. It compares host names; it does not poll other pools.
+**Mining → Pool** shows each miner's primary and fallback stratum URL next to the selected pool, so you can spot a miner that points somewhere else. It compares host names, not ports; it does not poll other pools.
+
+- **Match**: the miner's host is the host of the pool URL in Settings, a subdomain of it, or a known host of the selected pool type.
+- **Different**: the miner points to another known pool, or the selected pool is a well-known one and the miner's host is not part of it.
+- **Unknown**: it cannot be told. The miner reported no stratum URL, or the pool URL in Settings is not a well-known pool (for example `localhost` or your own server) and the miner's host is not the same host or a subdomain of it. Check the stratum URL yourself.
 
 ## When the pool cannot be reached
 
