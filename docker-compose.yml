@@ -9,7 +9,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     networks:
       - minersentinel-network
     healthcheck:
@@ -40,8 +40,7 @@ services:
       - minersentinel-network
     command: >
       sh -c "python manage.py migrate &&
-              (python manage.py createsuperuser --no-input ||
-              echo 'Superuser already exists or created — winning!') &&
+              python manage.py create_first_admin &&
               python manage.py runserver 0.0.0.0:8000"
 
   data-service:

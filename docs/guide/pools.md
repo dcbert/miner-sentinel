@@ -1,6 +1,6 @@
 # Pools
 
-MinerSentinel reads statistics from **one solo pool** at a time, the one selected in **Settings → Data Collector → Mining Pool**. It is fetched in every collection cycle, on the same interval as your miners. If no address is set for the selected pool, the pool is skipped.
+MinerSentinel reads statistics from **one solo pool** at a time, the one selected in **Settings → Pool**. It is fetched in every collection cycle, on the same interval as your miners. If no address is set for the selected pool, the pool is skipped.
 
 | Pool | What you enter | Default API address | Windows shown |
 |---|---|---|---|
@@ -9,7 +9,7 @@ MinerSentinel reads statistics from **one solo pool** at a time, the one selecte
 | BTC PoW Lab | your verified Bitcoin address | `https://btcpowlab-pool.com/public/v1` | 5m, 1h, 24h |
 | Parasite | your Bitcoin address; your stats must be public on parasite.space | `https://parasite.space/api` | 1m, 5m, 1h, 1d, 7d |
 
-After saving, click **Trigger Manual Poll** once to see data right away.
+After saving, click **Read miners now** once to see data right away.
 
 ## Per pool
 

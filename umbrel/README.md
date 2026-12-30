@@ -16,7 +16,7 @@ App metadata highlights (see `umbrel-app.yml`):
 | Field | Value |
 |-------|--------|
 | App id | `miner-sentinel` |
-| UI port | `3080` |
+| UI port | `3082` |
 | Category | `bitcoin` |
 | Default username | `admin` |
 | Password | Deterministic Umbrel app password (`deterministicPassword: true`) |
@@ -118,24 +118,22 @@ umbreld client apps.install.mutate --appId miner-sentinel
 
 ## Initial setup after installation
 
-1. Open the app (e.g. `http://umbrel.local:3080` or via the Umbrel UI).
+1. Open the app (e.g. `http://umbrel.local:3082` or via the Umbrel UI).
 2. Log in with username **`admin`** and the password shown by Umbrel for this app (deterministic app password).
-3. The backend container bootstraps the Django superuser from `DJANGO_SUPERUSER_*` env (username `admin`, password `$APP_PASSWORD`).
+3. The backend creates the first admin from `DJANGO_SUPERUSER_*` (username `admin`, password `$APP_PASSWORD`) only while the database has no user.
 4. In **Settings**:
-   - **Devices** — add miners (choose make: Bitaxe, Avalon, NMAxe, NerdNOS, … and IP)
-   - **Data Collector** — CKPool or Public Pool address/URL
-   - **Notifications** — optional Telegram and/or Discord
+   - **Miners** — add miners (choose make: Bitaxe, Avalon, NMAxe, NerdNOS, … and IP)
+   - **Pool** — CKPool or Public Pool address/URL
+   - **Alerts** — optional Telegram and/or Discord
+   - **Data & costs** — energy rate and currency for cost analysis
    - **Appearance** — theme
-   - Energy rate/currency for cost analysis (collector / analytics settings)
-5. Django Admin (if needed) is available behind the same app proxy once authenticated, typically at `/admin/` on the app URL.
+5. Django Admin (admins only) is available behind the same app proxy, typically at `/admin/` on the app URL.
 
-If you must create a superuser manually:
+Users and passwords are managed in **Settings → Users**. If you forgot the password, run this in the app terminal (**Settings → Advanced settings → Terminal → App → MinerSentinel**):
 
 ```bash
-docker exec -it miner-sentinel_backend_1 python manage.py createsuperuser
+python manage.py reset_password
 ```
-
-(Exact container name may vary slightly by Umbrel version; use `docker ps` to confirm.)
 
 ## Environment variables (Umbrel-provided)
 
@@ -146,7 +144,7 @@ docker exec -it miner-sentinel_backend_1 python manage.py createsuperuser
 | `${APP_PASSWORD}` | Deterministic app password (superuser) |
 | `${DEVICE_DOMAIN_NAME}` | Local domain (e.g. `umbrel.local`) |
 
-CORS/CSRF trusted origins are set to the Umbrel domain on port 3080 (and Tailscale `*.ts.net` variants) in `docker-compose.yml`.
+CORS/CSRF trusted origins are set to the Umbrel domain on port 3082 (and Tailscale `*.ts.net` variants) in `docker-compose.yml`.
 
 ## Submitting to the Umbrel App Store
 

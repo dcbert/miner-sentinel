@@ -25,11 +25,7 @@ Make: **Avalon**. Covers Canaan's home miners that speak the cgminer API: Avalon
 
 ## Avalon Q
 
-::: warning Hardware values on the Q
-The Q sends its hardware values under different names (`MM ID0:Summary` and `HBinfo`). Up to version 1.2.0, MinerSentinel shows **0** for its temperature, power, fan, frequency and voltage; hashrate, shares and pool are correct. A 0 RPM fan can also raise a "Fan not spinning" alert.
-
-The fix ([#36](https://github.com/dcbert/miner-sentinel/pull/36)) reads the Q's values and uses the hash-board outlet temperature (`HBOTemp`). It is not released yet; this note changes when the fix ships.
-:::
+The Q sends its hardware values under different names (`MM ID0:Summary` and `HBinfo`). MinerSentinel reads them since version 1.2.1 and uses the hash-board outlet temperature (`HBOTemp`). Version 1.2.0 and older show **0** for temperature, power, fan, frequency and voltage, so update if you see that.
 
 ## Controls
 
@@ -40,6 +36,7 @@ Sent as `ascset` commands on port 4028.
 | Reboot | `ascset 0,reboot,0` |
 | Fan | `ascset 0,fan-spd,N`: 15–100 %, or auto |
 | Work mode | `ascset 0,workmode,set,N`: 0 = Low, 1 = Mid, 2 = High |
+| Auto-tune | compares the three work modes and applies the best one. See [Device controls](../guide/controls#auto-tune) |
 
 Frequency, voltage, pause/resume and pool changes are not offered: they are not reliable on home Avalon miners. The Advisor offers one-click Low / Mid / High for online Avalons.
 

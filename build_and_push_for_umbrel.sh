@@ -7,7 +7,7 @@ set -e
 
 # Configuration
 DOCKER_HUB_USER="dcbert"
-VERSION="${VERSION:-v1.2.0}"
+VERSION="${VERSION:-v$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+)\].*/\1/p' CHANGELOG.md | head -n 1)}"
 IMAGES=("backend" "frontend" "data-service")
 
 # Colors for output
@@ -141,7 +141,7 @@ case "${1:-all}" in
         echo "  data-service   - Build data-service only"
         echo ""
         echo "Environment variables:"
-        echo "  VERSION        - Image version tag (default: v1.0.0)"
+        echo "  VERSION        - Image version tag (default: latest release in CHANGELOG.md)"
         exit 1
         ;;
 esac

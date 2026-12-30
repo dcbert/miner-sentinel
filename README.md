@@ -10,7 +10,7 @@
 
 ![MinerSentinel Overview](docs/images/overview-dashboard.png)
 
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.1-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
 [![Umbrel](https://img.shields.io/badge/Umbrel-Compatible-purple.svg)](https://umbrel.com/)
@@ -25,7 +25,7 @@ MinerSentinel watches the Bitcoin miners on your home network from one dashboard
 
 - [Get started](https://dcbert.github.io/miner-sentinel/getting-started/): Umbrel or Docker, then your first miner
 - [Supported miners](https://dcbert.github.io/miner-sentinel/miners/): what is collected and which controls work, per make
-- [Troubleshooting](https://dcbert.github.io/miner-sentinel/troubleshooting): offline miners, values at 0, how to capture raw output
+- [Troubleshooting](https://dcbert.github.io/miner-sentinel/troubleshooting): offline miners, values at 0, how to copy diagnostics
 
 ---
 
@@ -58,7 +58,7 @@ MinerSentinel watches the Bitcoin miners on your home network from one dashboard
 | Bitaxe / NerdQAxe | HTTP | [docs](https://dcbert.github.io/miner-sentinel/miners/bitaxe) |
 | NMAxe / NMAxeGamma | HTTP | [docs](https://dcbert.github.io/miner-sentinel/miners/nmaxe) |
 | NerdNOS | HTTP | [docs](https://dcbert.github.io/miner-sentinel/miners/nerdnos) |
-| Avalon Nano 3 / 3S / Q | cgminer TCP 4028 | [docs](https://dcbert.github.io/miner-sentinel/miners/avalon) (Q: hardware values show 0 until [#36](https://github.com/dcbert/miner-sentinel/pull/36) ships) |
+| Avalon Nano 3 / 3S / Q | cgminer TCP 4028 | [docs](https://dcbert.github.io/miner-sentinel/miners/avalon) |
 
 ---
 
