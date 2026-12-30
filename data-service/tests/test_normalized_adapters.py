@@ -19,7 +19,7 @@ from collectors.publicpool_collector import PublicPoolCollector
 
 def test_efficiency_j_per_th():
     assert efficiency_j_per_th(20.0, 500.0) == pytest.approx(40.0)
-    assert efficiency_j_per_th(20.0, 0) == 0.0
+    assert efficiency_j_per_th(20.0, 0) is None
 
 
 class TestBitaxeNormalize:

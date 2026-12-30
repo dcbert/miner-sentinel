@@ -42,6 +42,9 @@ DEFAULT_NOTIFICATION_RULES: Dict[str, Dict[str, Any]] = {
         'drop_percent': 30.0,
         'severity': 'warn',
     },
+    'block_found': {'enabled': True, 'severity': 'critical'},
+    'near_miss': {'enabled': False, 'percent': 10.0, 'severity': 'info'},
+    'weekly_summary': {'enabled': False, 'severity': 'info'},
 }
 
 _SEVERITY_CHOICES = {'info', 'warn', 'critical'}
@@ -97,6 +100,12 @@ def merge_notification_rules(raw: Any) -> Dict[str, Dict[str, Any]]:
                 try:
                     p = float(user.get('drop_percent', entry['drop_percent']))
                     entry['drop_percent'] = max(5.0, min(95.0, p))
+                except (TypeError, ValueError):
+                    pass
+            if key == 'near_miss':
+                try:
+                    p = float(user.get('percent', entry['percent']))
+                    entry['percent'] = max(0.1, min(99.0, p))
                 except (TypeError, ValueError):
                     pass
         merged[key] = entry

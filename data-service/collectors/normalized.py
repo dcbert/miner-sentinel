@@ -103,7 +103,9 @@ class NormalizedPoolSnapshot:
 
 
 def efficiency_j_per_th(power_watts: Optional[float], hashrate_ghs: Optional[float]) -> Optional[float]:
-    if not power_watts or not hashrate_ghs or hashrate_ghs <= 0:
+    if not hashrate_ghs or hashrate_ghs <= 0:
+        return None
+    if not power_watts:
         return 0.0 if power_watts is not None else None
     return power_watts / (hashrate_ghs / 1000.0)
 
@@ -116,7 +118,7 @@ def parse_difficulty(value: Any) -> float:
         return 0.0
     if isinstance(value, (int, float)):
         return float(value)
-    match = re.match(r'([\d.]+)\s*([KMGT])?', str(value).strip(), re.IGNORECASE)
+    match = re.match(r'([\d.]+)\s*([KMGTPE])?', str(value).strip(), re.IGNORECASE)
     if not match:
         try:
             return float(value)
@@ -124,7 +126,7 @@ def parse_difficulty(value: Any) -> float:
             return 0.0
     num = float(match.group(1))
     unit = (match.group(2) or '').upper()
-    multipliers = {'K': 1e3, 'M': 1e6, 'G': 1e9, 'T': 1e12}
+    multipliers = {'K': 1e3, 'M': 1e6, 'G': 1e9, 'T': 1e12, 'P': 1e15, 'E': 1e18}
     return num * multipliers.get(unit, 1.0)
 
 

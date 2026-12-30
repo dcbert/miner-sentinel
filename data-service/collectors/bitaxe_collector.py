@@ -27,6 +27,7 @@ from notifications.health_checks import run_device_health_checks
 from notifications.rules import NotificationRules
 from notifications.telegram_notifier import TelegramNotifier
 from retrying import retry
+from utils.device_errors import describe_device_error
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +126,9 @@ class BitAxeCollector:
         response.raise_for_status()
         return response.json()
 
+    # Replaced by the app, which knows the tuning runs
+    tuning_active = staticmethod(lambda device_id: False)
+
     def restart_device(self, device_ip, device_id, device_name):
         """Restart a Bitaxe device via API."""
         try:
@@ -188,7 +192,7 @@ class BitAxeCollector:
                             current_hashrate,
                             threshold,
                         )
-                    if restart_on:
+                    if restart_on and not self.tuning_active(device_id):
                         logger.info(f"Attempting automatic restart for device {device_id} due to hashrate stagnation")
                         self.restart_device(device_ip, device_id, device_name)
 
@@ -332,6 +336,7 @@ class BitAxeCollector:
             'asic_model': system_info.get('ASICModel'),
             'board_version': system_info.get('boardVersion'),
             'version': system_info.get('version'),
+            'device_model': system_info.get('deviceModel'),
             'axe_os_version': system_info.get('axeOSVersion'),
             'idf_version': system_info.get('idfVersion'),
             'running_partition': system_info.get('runningPartition'),
@@ -339,6 +344,7 @@ class BitAxeCollector:
             'core_voltage': system_info.get('coreVoltage'),
             'core_voltage_actual': system_info.get('coreVoltageActual'),
             'pool_difficulty': system_info.get('poolDifficulty'),
+            'network_diff': system_info.get('networkDifficulty'),
             'small_core_count': system_info.get('smallCoreCount'),
             'vr_temp': system_info.get('vrTemp'),
             'temp_target': system_info.get('temptarget'),
@@ -368,7 +374,7 @@ class BitAxeCollector:
                 hashrate_ghs=hashrate_ghs,
                 shares_accepted=int(system_info.get('sharesAccepted', 0) or 0),
                 shares_rejected=int(system_info.get('sharesRejected', 0) or 0),
-                blocks_found=0,
+                blocks_found=int(system_info.get('foundBlocks', system_info.get('blockFound', 0)) or 0),
                 uptime_seconds=int(system_info.get('uptimeSeconds', 0) or 0),
                 best_difficulty=best_difficulty_ever,
                 best_session_difficulty=best_session_difficulty,
@@ -457,7 +463,7 @@ class BitAxeCollector:
             )
 
         except Exception as e:
-            error_msg = str(e)
+            error_msg = describe_device_error(e, device_ip, 80)
             logger.error(f"Error collecting data from device {device_id} ({device_ip}): {e}", exc_info=True)
             self.update_device_status(device_id, device_ip, False, error_msg)
 
@@ -467,7 +473,7 @@ class BitAxeCollector:
         if not diff_str:
             return 0.0
 
-        match = re.match(r'([\d.]+)\s*([KMGT])?', str(diff_str))
+        match = re.match(r'([\d.]+)\s*([KMGTPE])?', str(diff_str))
         if not match:
             return 0.0
 
@@ -478,7 +484,9 @@ class BitAxeCollector:
             'K': 1e3,
             'M': 1e6,
             'G': 1e9,
-            'T': 1e12
+            'T': 1e12,
+            'P': 1e15,
+            'E': 1e18,
         }
 
         return value * multipliers.get(unit, 1)
