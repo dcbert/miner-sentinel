@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- **502 after the backend restarts** — the page no longer answers 502, or reaches another app, when the backend gets a new address (GH-98).
-
 ## [1.3.0] - 2026-12-30
 
 New design of every page, users with roles, block found alerts, a guided auto-tune, and analytics that show which miner loses hashrate and why. Read "Default password", "Users without the admin role" and "PostgreSQL port" under Changed before you update.
