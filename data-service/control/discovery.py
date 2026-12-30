@@ -1,4 +1,4 @@
-"""LAN discovery for AxeOS HTTP and cgminer :4028 miners."""
+"""LAN discovery for AxeOS HTTP, Mujina HTTP and cgminer :4028 miners."""
 
 from __future__ import annotations
 
@@ -10,15 +10,31 @@ import socket
 from typing import Any
 
 import requests
+from collectors.mujina_collector import (
+    MINER_PATH,
+    PROTOCOL_MUJINA,
+    SYSTEM_PATH,
+    device_model,
+    firmware_label,
+    is_mujina_reply,
+)
 
 logger = logging.getLogger(__name__)
 
 
-def read_axeos(ip: str, timeout: float = 0.8) -> dict[str, Any]:
-    resp = requests.get(f'http://{ip}/api/system/info', timeout=timeout, allow_redirects=False)
+class UnsupportedMiner(Exception):
+    """A miner answered, but MinerSentinel cannot read this model."""
+
+
+def _get_json(host: str, path: str, timeout: float) -> Any:
+    resp = requests.get(f'http://{host}/{path}', timeout=timeout, allow_redirects=False)
     if resp.status_code != 200:
         raise requests.exceptions.HTTPError(response=resp)
-    data = resp.json()
+    return resp.json()
+
+
+def read_axeos(ip: str, timeout: float = 0.8) -> dict[str, Any]:
+    data = _get_json(ip, 'api/system/info', timeout)
     hostname = data.get('hostname') or data.get('Hostname') or ip
     identity = data.get('identity') if isinstance(data.get('identity'), dict) else {}
     model = (
@@ -37,11 +53,46 @@ def read_axeos(ip: str, timeout: float = 0.8) -> dict[str, Any]:
     }
 
 
-def _probe_axeos(ip: str, timeout: float = 0.8) -> dict[str, Any] | None:
+def read_mujina(host: str, timeout: float = 0.8) -> dict[str, Any]:
+    miner = _get_json(host, MINER_PATH, timeout)
+    if not is_mujina_reply(miner):
+        raise ValueError(f'{MINER_PATH} is not a Mujina reply')
     try:
-        return read_axeos(ip, timeout)
-    except Exception:  # noqa: BLE001
+        system = _get_json(host, SYSTEM_PATH, timeout)
+    except (requests.exceptions.RequestException, ValueError):
+        system = None
+    model = str(device_model(miner, system) or '')[:100]
+    if 'nano' not in model.lower():
+        raise UnsupportedMiner(
+            f'Mujina firmware answered on "{model or "an unknown model"}". Only the Avalon Nano 3S is supported with it.'
+        )
+    ip, _, port = host.partition(':')
+    return {
+        'ip_address': ip,
+        'make': 'avalon',
+        'protocol': PROTOCOL_MUJINA,
+        'port': int(port or 80),
+        'suggested_name': model,
+        'suggested_device_id': f"{model.lower().replace(' ', '-')[:60]}-{ip.rpartition('.')[2]}",
+        'model': model,
+        'firmware': firmware_label(system),
+    }
+
+
+def _probe_http(ip: str, timeout: float = 0.8) -> dict[str, Any] | None:
+    axeos = None
+    try:
+        axeos = read_axeos(ip, timeout)
+    except requests.exceptions.ConnectionError:
+        # No web server: a second request would only double the scan time
         return None
+    except Exception:  # noqa: BLE001
+        pass
+    # Some Mujina builds also imitate AxeOS, so an AxeOS reply alone does not make it a Bitaxe
+    try:
+        return read_mujina(ip, timeout)
+    except Exception:  # noqa: BLE001
+        return axeos
 
 
 def read_cgminer(ip: str, port: int = 4028, timeout: float = 0.8) -> dict[str, Any]:
@@ -108,7 +159,7 @@ def discover_lan(
     max_workers: int = 32,
 ) -> list[dict[str, Any]]:
     """
-    Scan a private CIDR if given, else the /24 of every private seed IP, for AxeOS HTTP and cgminer TCP miners.
+    Scan a private CIDR if given, else the /24 of every private seed IP, for AxeOS, Mujina and cgminer miners.
 
     Raises ValueError when there is nothing to scan or the request is outside the limits.
     """
@@ -153,7 +204,7 @@ def discover_lan(
     seen_ips: set[str] = set()
 
     def probe(ip: str) -> dict[str, Any] | None:
-        hit = _probe_axeos(ip) or _probe_cgminer(ip)
+        hit = _probe_http(ip) or _probe_cgminer(ip)
         return hit
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:

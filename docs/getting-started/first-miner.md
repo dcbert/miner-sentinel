@@ -38,7 +38,7 @@ If a value stays at 0 or the miner shows as offline, see [Troubleshooting](../tr
 | Active | on, to collect data from it |
 
 3. Optional: click **Test connection**. It shows the model it found, or why the miner did not answer.
-4. Save. Avalon miners use port 4028 and AxeOS miners port 80; you do not enter a port.
+4. Save. Avalon miners use port 4028 (80 with Mujina firmware) and AxeOS miners port 80; you do not enter a port.
 
 Saving also runs the test. When the miner does not answer, nothing is saved yet: read the reason, then fix the address or click **Add anyway**. A device saved this way shows as offline until it answers. The same happens with **Save anyway** when you change the address of a device.
 

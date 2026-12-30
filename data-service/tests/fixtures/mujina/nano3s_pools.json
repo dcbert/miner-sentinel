@@ -1,0 +1,28 @@
+{
+  "pools": [
+    {
+      "url": "stratum+tcp://backup.example:3333",
+      "user": "bc1qexample.nano",
+      "password_set": true,
+      "weight": 0,
+      "connected": false,
+      "accepted": 2,
+      "rejected": 1,
+      "state": "standby",
+      "protocol": "sv1",
+      "encrypted": false
+    },
+    {
+      "url": "stratum+tcp://pool.example:3333",
+      "user": "bc1qexample.nano",
+      "password_set": true,
+      "weight": 100,
+      "connected": true,
+      "accepted": 40,
+      "rejected": 1,
+      "state": "connected",
+      "protocol": "sv1",
+      "encrypted": false
+    }
+  ]
+}

@@ -11,6 +11,7 @@ from typing import Any, Callable
 import psycopg2
 from psycopg2.extras import Json, RealDictCursor
 
+from control.capabilities import capabilities_for_make
 from control.tuner import (
     DEFAULT_LIMITS, GOALS, Tuner, default_timing, make_driver, restore_settings, save_until_stored,
 )
@@ -104,7 +105,7 @@ class PgTuneStore:
             cur = conn.cursor(cursor_factory=RealDictCursor)
             cur.execute(
                 """
-                SELECT r.*, d.ip_address, d.port, d.name AS device_name FROM tuning_runs r
+                SELECT r.*, d.ip_address, d.port, d.protocol, d.name AS device_name FROM tuning_runs r
                 LEFT JOIN devices d ON d.id = r.device_id
                 WHERE r.status = ANY(%s) ORDER BY r.id
                 """,
@@ -366,6 +367,12 @@ class TuneManager:
                 save_until_stored(
                     self.store, run['id'], self.sleep, status='interrupted', restored=None,
                     error='Interrupted before any setting was changed',
+                )
+                return
+            if not capabilities_for_make(run['device_make'], run.get('protocol')).get('autotune'):
+                save_until_stored(
+                    self.store, run['id'], self.sleep, status='interrupted', restored=None,
+                    error='The firmware of the miner was changed, so the old settings do not apply',
                 )
                 return
             ok = False

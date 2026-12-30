@@ -37,7 +37,7 @@ All rules except **Near miss** are on by default. Under **What to send** they ar
 | New best difficulty | info | best difficulty improves by at least the given percent | 5 % (0–100) |
 | High temperature | critical | the last N readings are all at or above the limit; closes when it drops | 80 °C (40–120), N = 2 (1–20) |
 | Fan not spinning | critical | fan at 50 RPM or less while hashing | fixed |
-| Hashrate below expected | warning | hashrate below the expected value by more than the percent (Bitaxe only) | 30 % (5–95) |
+| Hashrate below expected | warning | hashrate below the expected value by more than the percent (Bitaxe, and Avalon with Mujina firmware) | 30 % (5–95) |
 | Pool stats unavailable | warning | the pool fetch failed, or no pool data for the given minutes; closes when fresh data arrives | 30 min (5–1440) |
 | Collector unhealthy | critical | a collection cycle for a whole make or the pool fails; closes on the next clean cycle. An offline miner does not raise it | |
 | Block found | critical | a new best share reaches the network difficulty, or the miner's found-block counter goes up. The app shows a banner until you acknowledge it | |

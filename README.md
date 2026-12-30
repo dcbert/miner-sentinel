@@ -59,6 +59,7 @@ MinerSentinel watches the Bitcoin miners on your home network from one dashboard
 | NMAxe / NMAxeGamma | HTTP | [docs](https://dcbert.github.io/miner-sentinel/miners/nmaxe) |
 | NerdNOS | HTTP | [docs](https://dcbert.github.io/miner-sentinel/miners/nerdnos) |
 | Avalon Nano 3 / 3S / Q | cgminer TCP 4028 | [docs](https://dcbert.github.io/miner-sentinel/miners/avalon) |
+| Avalon Nano 3S with Mujina firmware (ixOS), read-only | HTTP 80 | [docs](https://dcbert.github.io/miner-sentinel/miners/avalon#mujina-firmware-ixos) |
 
 ---
 

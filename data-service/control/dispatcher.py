@@ -24,6 +24,7 @@ def execute_control(
     ip_address: str,
     port: int | None,
     action: str,
+    protocol: str | None = None,
     params: dict | None = None,
 ) -> dict[str, Any]:
     """
@@ -39,7 +40,7 @@ def execute_control(
     if action_l not in VALID_ACTIONS:
         raise ValueError(f'Unknown action: {action}')
 
-    caps = capabilities_for_make(make_l)
+    caps = capabilities_for_make(make_l, protocol)
     if not caps.get(action_l):
         raise ValueError(f'Action "{action_l}" is not supported for make "{make_l}"')
 

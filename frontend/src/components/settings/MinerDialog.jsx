@@ -1,4 +1,5 @@
 import { ConnectionTest, useConnectionTest } from '@/components/devices/ConnectionTest'
+import FirmwareSelect from '@/components/devices/FirmwareSelect'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -9,6 +10,7 @@ import { toast } from '@/components/ui/toaster'
 import api from '@/lib/api'
 import {
   clearFieldErrors,
+  defaultProtocol,
   mapDeviceApiErrors,
   slugifyDeviceId,
   SUPPORTED_MAKES,
@@ -46,6 +48,7 @@ export default function MinerDialog({ device, onClose, onSaved }) {
     device_id: device?.device_id || '',
     device_name: device?.device_name || '',
     make: device?.make || 'bitaxe',
+    protocol: defaultProtocol(device?.make) && device.protocol,
     ip_address: device?.ip_address || '',
     is_active: device ? device.is_active : true,
   })
@@ -53,11 +56,14 @@ export default function MinerDialog({ device, onClose, onSaved }) {
   const [formError, setFormError] = useState(null)
   const [idEdited, setIdEdited] = useState(!adding)
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [savedProtocol] = useState(form.protocol)
   const connection = useConnectionTest({
     open: true,
     make: form.make,
     ip_address: form.ip_address,
-    port: device?.port || null,
+    port: form.protocol === savedProtocol ? device?.port || null : null,
+    protocol: form.protocol,
+    onProtocol: (protocol) => setForm((prev) => ({ ...prev, protocol })),
   })
 
   const showErrors = (errors) => {
@@ -75,10 +81,12 @@ export default function MinerDialog({ device, onClose, onSaved }) {
     setFormError(null)
     showErrors(clientErrors)
     if (Object.keys(clientErrors).length > 0) return
-    const addressChanged = adding || form.ip_address !== device.ip_address
-    if (addressChanged && !connection.failed) {
+    const needsTest = adding || form.ip_address !== device.ip_address || form.protocol !== savedProtocol
+    let protocol = form.protocol
+    if (needsTest && !connection.failed) {
       const tested = await connection.run()
       if (!tested?.ok) return
+      protocol = protocol && (tested.protocol || protocol)
     }
     try {
       const payload = {
@@ -87,6 +95,7 @@ export default function MinerDialog({ device, onClose, onSaved }) {
         make: form.make,
         ip_address: form.ip_address,
         is_active: form.is_active,
+        ...(protocol && { protocol }),
       }
       if (adding) await api.post('/api/devices/', payload)
       else await api.patch(`/api/devices/${device.id}/`, payload)
@@ -123,18 +132,26 @@ export default function MinerDialog({ device, onClose, onSaved }) {
             {formError && (
               <p role="alert" className="break-words text-sm text-status-critical-fg">{formError}</p>
             )}
-            <div className="grid gap-2">
-              <Label htmlFor="make">Make</Label>
-              <Select
-                id="make"
-                value={form.make}
-                onValueChange={(make) => setForm({ ...form, make })}
-                disabled={!adding}
-              >
-                {SUPPORTED_MAKES.map((m) => (
-                  <SelectOption key={m.value} value={m.value}>{m.label}</SelectOption>
-                ))}
-              </Select>
+            <div className={form.protocol ? 'grid gap-4 sm:grid-cols-2' : 'grid'}>
+              <div className="grid content-start gap-2">
+                <Label htmlFor="make">Make</Label>
+                <Select
+                  id="make"
+                  value={form.make}
+                  onValueChange={(make) => setForm({ ...form, make, protocol: defaultProtocol(make) })}
+                  disabled={!adding}
+                >
+                  {SUPPORTED_MAKES.map((m) => (
+                    <SelectOption key={m.value} value={m.value}>{m.label}</SelectOption>
+                  ))}
+                </Select>
+              </div>
+              <FirmwareSelect
+                id="firmware"
+                make={form.make}
+                value={form.protocol}
+                onChange={(protocol) => setForm({ ...form, protocol })}
+              />
             </div>
 
             <TextField

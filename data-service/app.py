@@ -17,6 +17,7 @@ from collectors.bitaxe_collector import BitAxeCollector
 from collectors.btcpowlab_collector import collect_btcpowlab_data
 from collectors.ckpool_collector import collect_ckpool_data
 from collectors.firmware_releases import refresh_firmware_releases
+from collectors.mujina_collector import PROTOCOL_MUJINA, MujinaCollector
 from collectors.nerdnos_collector import NerdNOSCollector
 from collectors.nmaxe_collector import NMAxeCollector
 from collectors.parasite_collector import collect_parasite_data
@@ -109,6 +110,7 @@ collection_health = {
 # Initialize collectors (will load devices from database)
 bitaxe_collector = BitAxeCollector(DATABASE_URL)
 avalon_collector = AvalonCollector(DATABASE_URL)
+mujina_collector = MujinaCollector(DATABASE_URL)
 nmaxe_collector = NMAxeCollector(DATABASE_URL)
 nerdnos_collector = NerdNOSCollector(DATABASE_URL)
 
@@ -133,6 +135,7 @@ def _alert_preferences_from_settings(settings: dict) -> dict:
 def _apply_preferences_to_collectors(prefs: dict) -> None:
     bitaxe_collector.update_alert_preferences(prefs)
     avalon_collector.update_alert_preferences(prefs)
+    mujina_collector.update_alert_preferences(prefs)
     nmaxe_collector.update_alert_preferences(prefs)
     nerdnos_collector.update_alert_preferences(prefs)
 
@@ -178,6 +181,7 @@ def load_settings_from_database():
 
             bitaxe_collector.update_telegram_settings(telegram_enabled, telegram_bot_token, telegram_chat_id)
             avalon_collector.update_telegram_settings(telegram_enabled, telegram_bot_token, telegram_chat_id)
+            mujina_collector.update_telegram_settings(telegram_enabled, telegram_bot_token, telegram_chat_id)
             nmaxe_collector.update_telegram_settings(telegram_enabled, telegram_bot_token, telegram_chat_id)
             nerdnos_collector.update_telegram_settings(telegram_enabled, telegram_bot_token, telegram_chat_id)
 
@@ -189,6 +193,7 @@ def load_settings_from_database():
 
             bitaxe_collector.update_discord_settings(discord_enabled, discord_webhook_url)
             avalon_collector.update_discord_settings(discord_enabled, discord_webhook_url)
+            mujina_collector.update_discord_settings(discord_enabled, discord_webhook_url)
             nmaxe_collector.update_discord_settings(discord_enabled, discord_webhook_url)
             nerdnos_collector.update_discord_settings(discord_enabled, discord_webhook_url)
 
@@ -197,6 +202,7 @@ def load_settings_from_database():
             # ntfy / Gotify / generic webhook
             bitaxe_collector.update_push_settings(collector_settings)
             avalon_collector.update_push_settings(collector_settings)
+            mujina_collector.update_push_settings(collector_settings)
             nmaxe_collector.update_push_settings(collector_settings)
             nerdnos_collector.update_push_settings(collector_settings)
             push = push_notifier_from_settings(collector_settings)
@@ -206,6 +212,7 @@ def load_settings_from_database():
             rules = collector_settings.get('notification_rules') or {}
             bitaxe_collector.update_notification_rules(rules)
             avalon_collector.update_notification_rules(rules)
+            mujina_collector.update_notification_rules(rules)
             nmaxe_collector.update_notification_rules(rules)
             nerdnos_collector.update_notification_rules(rules)
 
@@ -232,6 +239,7 @@ def load_active_devices():
         by_make = {
             'bitaxe': [],
             'avalon': [],
+            'avalon_mujina': [],
             'nmaxe': [],
             'nerdnos': [],
         }
@@ -249,7 +257,9 @@ def load_active_devices():
                 'port': row.get('port'),
             }
             make = row['make']
-            if make in by_make:
+            if make == 'avalon' and row['protocol'] == PROTOCOL_MUJINA:
+                by_make['avalon_mujina'].append(entry)
+            elif make in by_make:
                 by_make[make].append(entry)
             else:
                 logger.warning(f"No collector for make={make} device={row['device_id']} — skipped")
@@ -257,11 +267,13 @@ def load_active_devices():
         logger.info(
             "Loaded devices: "
             f"bitaxe={len(by_make['bitaxe'])} avalon={len(by_make['avalon'])} "
+            f"avalon_mujina={len(by_make['avalon_mujina'])} "
             f"nmaxe={len(by_make['nmaxe'])} nerdnos={len(by_make['nerdnos'])}"
         )
 
         bitaxe_collector.update_devices(by_make['bitaxe'])
         avalon_collector.update_devices(by_make['avalon'])
+        mujina_collector.update_devices(by_make['avalon_mujina'])
         nmaxe_collector.update_devices(by_make['nmaxe'])
         nerdnos_collector.update_devices(by_make['nerdnos'])
 
@@ -271,7 +283,7 @@ def load_active_devices():
         return by_make
     except Exception as e:
         logger.error(f"Error loading devices from database: {e}", exc_info=True)
-        return {'bitaxe': [], 'avalon': [], 'nmaxe': [], 'nerdnos': []}
+        return {'bitaxe': [], 'avalon': [], 'avalon_mujina': [], 'nmaxe': [], 'nerdnos': []}
 
 
 
@@ -305,6 +317,14 @@ def poll_all_sources():
     except Exception as e:
         logger.error(f"Error polling Avalon devices: {e}", exc_info=True)
         cycle_errors.append(f"avalon: {e}")
+
+    try:
+        logger.info("Polling Avalon devices with Mujina firmware...")
+        mujina_collector.collect_all_devices()
+        logger.info("Mujina polling completed")
+    except Exception as e:
+        logger.error(f"Error polling Mujina devices: {e}", exc_info=True)
+        cycle_errors.append(f"avalon (mujina): {e}")
 
     try:
         logger.info("Polling NMAxe devices...")
@@ -758,7 +778,7 @@ def _lookup_device(make: str, device_id: str):
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         cursor.execute(
             """
-            SELECT id, make, device_id, name, ip_address, port, is_active, error_message, last_seen_at
+            SELECT id, make, device_id, name, ip_address, port, protocol, is_active, error_message, last_seen_at
             FROM devices
             WHERE make = %s AND device_id = %s
             LIMIT 1
@@ -818,6 +838,7 @@ def control_device():
             make=make,
             ip_address=device['ip_address'],
             port=device.get('port'),
+            protocol=device.get('protocol'),
             action=action,
             params=params,
         )
@@ -904,6 +925,8 @@ def tune_start():
     device, err = _active_device(make, device_id)
     if err:
         return err
+    if not capabilities_for_make(make, device.get('protocol')).get('autotune'):
+        return jsonify({'ok': False, 'error': 'Auto-tune is not supported for this miner'}), 400
     try:
         out = tune_manager.start(
             device, body.get('goal'),
@@ -948,6 +971,8 @@ def tune_revert():
     device, err = _active_device(make, device_id)
     if err:
         return err
+    if not capabilities_for_make(make, device.get('protocol')).get('autotune'):
+        return jsonify({'ok': False, 'error': 'Auto-tune is not supported for this miner'}), 400
     try:
         return jsonify({'ok': True, **tune_manager.revert(device)})
     except NotFound as e:
@@ -961,7 +986,7 @@ def tune_revert():
 
 @app.route('/test-connection', methods=['POST'])
 def test_connection():
-    """Body: { make, ip_address, port? }"""
+    """Body: { make, ip_address, port?, protocol? }"""
     payload, code = check_connection(request.get_json(silent=True) or {})
     return jsonify(payload), code
 
@@ -969,7 +994,7 @@ def test_connection():
 @app.route('/discover', methods=['POST'])
 def discover_devices():
     """
-    LAN scan for AxeOS HTTP + cgminer :4028.
+    LAN scan for AxeOS HTTP, Mujina HTTP and cgminer :4028.
 
     Body (optional): { cidr?, seed_ips? }
     Scans cidr alone if given, else the /24 of every seed IP; seed IPs default to the registered devices.
@@ -1042,6 +1067,7 @@ if __name__ == '__main__':
     logger.info(
         f"Found devices: bitaxe={len(devices_by_make.get('bitaxe', []))} "
         f"avalon={len(devices_by_make.get('avalon', []))} "
+        f"avalon_mujina={len(devices_by_make.get('avalon_mujina', []))} "
         f"nmaxe={len(devices_by_make.get('nmaxe', []))} "
         f"nerdnos={len(devices_by_make.get('nerdnos', []))}"
     )

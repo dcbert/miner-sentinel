@@ -36,6 +36,7 @@ class Device(models.Model):
 
     PROTOCOL_HTTP_AXEOS = 'http_axeos'
     PROTOCOL_CGMINER_TCP = 'cgminer_tcp'
+    PROTOCOL_HTTP_MUJINA = 'http_mujina'  # Avalon Nano 3S with Mujina firmware (ixOS)
     PROTOCOL_HTTP_NMAXE = 'http_nmaxe'
     PROTOCOL_HTTP_NERDNOS = 'http_nerdnos'
     PROTOCOL_WHATSMINER_API = 'whatsminer_api'
@@ -44,6 +45,7 @@ class Device(models.Model):
     PROTOCOL_CHOICES = [
         (PROTOCOL_HTTP_AXEOS, 'HTTP AxeOS'),
         (PROTOCOL_CGMINER_TCP, 'cgminer TCP'),
+        (PROTOCOL_HTTP_MUJINA, 'HTTP Mujina'),
         (PROTOCOL_HTTP_NMAXE, 'HTTP NMAxe'),
         (PROTOCOL_HTTP_NERDNOS, 'HTTP NerdNOS'),
         (PROTOCOL_WHATSMINER_API, 'Whatsminer API'),

@@ -1,4 +1,5 @@
 import { ConnectionTest, useConnectionTest } from '@/components/devices/ConnectionTest'
+import FirmwareSelect from '@/components/devices/FirmwareSelect'
 import MakeBadge from '@/components/devices/MakeBadge'
 import { suggestSubnet } from '@/components/setup/setupState'
 import StepError from '@/components/setup/StepError'
@@ -9,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectOption } from '@/components/ui/select'
 import api from '@/lib/api'
 import {
+  defaultProtocol,
   mapDeviceApiErrors,
   slugifyDeviceId,
   SUPPORTED_MAKES,
@@ -26,7 +28,13 @@ export default function FindMinersStep({ devices, onAdded, onNext }) {
   const [found, setFound] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [error, setError] = useState(null)
-  const connection = useConnectionTest({ open: true, make: form.make, ip_address: form.ip_address })
+  const connection = useConnectionTest({
+    open: true,
+    make: form.make,
+    ip_address: form.ip_address,
+    protocol: form.protocol,
+    onProtocol: (protocol) => setForm((prev) => ({ ...prev, protocol })),
+  })
 
   const registeredIps = new Set(devices.map((d) => d.ip_address))
 
@@ -83,6 +91,9 @@ export default function FindMinersStep({ devices, onAdded, onNext }) {
     if (!connection.failed) {
       const tested = connection.result || (await connection.run())
       if (!tested?.ok) return
+      if (form.protocol) payload.protocol = tested.protocol || form.protocol
+    } else if (form.protocol) {
+      payload.protocol = form.protocol
     }
     if (await addDevice(payload)) setForm(EMPTY_FORM)
   }
@@ -144,6 +155,7 @@ export default function FindMinersStep({ devices, onAdded, onNext }) {
                     device_id: item.suggested_device_id || item.ip_address.replace(/\./g, '-'),
                     ip_address: item.ip_address,
                     port: item.port,
+                    protocol: item.protocol,
                   })
                 }
               >
@@ -157,15 +169,21 @@ export default function FindMinersStep({ devices, onAdded, onNext }) {
 
       <form onSubmit={addByIp} className="space-y-3 border-t pt-4">
         <p className="text-sm font-medium">Or add one by IP address</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className={`grid gap-3 ${form.protocol ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
           <div className="space-y-2">
             <Label htmlFor="setup_make">Make</Label>
-            <Select id="setup_make" value={form.make} onValueChange={(make) => setForm({ ...form, make })}>
+            <Select id="setup_make" value={form.make} onValueChange={(make) => setForm({ ...form, make, protocol: defaultProtocol(make) })}>
               {SUPPORTED_MAKES.map((m) => (
                 <SelectOption key={m.value} value={m.value}>{m.label}</SelectOption>
               ))}
             </Select>
           </div>
+          <FirmwareSelect
+            id="setup_firmware"
+            make={form.make}
+            value={form.protocol}
+            onChange={(protocol) => setForm({ ...form, protocol })}
+          />
           <div className="space-y-2">
             <Label htmlFor="setup_ip">IP address</Label>
             <Input

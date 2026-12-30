@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Avalon Nano 3S with Mujina firmware (ixOS)** — a miner flashed with the open-source Mujina firmware stays an Avalon and keeps its history. When you add or edit an Avalon, a **Firmware** choice appears, and the connection test sets it. The network search finds these miners too. MinerSentinel only reads them for now: controls and auto-tune are off (GH-97).
+
 ## [1.3.0] - 2026-12-30
 
 New design of every page, users with roles, block found alerts, a guided auto-tune, and analytics that show which miner loses hashrate and why. Read "Default password", "Users without the admin role" and "PostgreSQL port" under Changed before you update.

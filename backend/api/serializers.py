@@ -18,6 +18,11 @@ MAKE_PROTOCOL = {
     Device.MAKE_NERDNOS: Device.PROTOCOL_HTTP_NERDNOS,
 }
 
+PROTOCOL_PORT = {
+    Device.PROTOCOL_CGMINER_TCP: 4028,
+    Device.PROTOCOL_HTTP_MUJINA: 80,
+}
+
 
 class DeviceSerializer(serializers.ModelSerializer):
     """Unified device registry with device_name alias for frontend."""
@@ -53,6 +58,13 @@ class DeviceWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(f'Unsupported make: {value}')
         return value
 
+    def validate(self, attrs):
+        make = attrs.get('make', getattr(self.instance, 'make', None))
+        protocol = attrs.get('protocol', getattr(self.instance, 'protocol', None))
+        if protocol == Device.PROTOCOL_HTTP_MUJINA and make != Device.MAKE_AVALON:
+            raise serializers.ValidationError({'protocol': 'Mujina firmware is supported only for Avalon.'})
+        return attrs
+
     def create(self, validated_data):
         make = validated_data.get('make')
         if not make:
@@ -60,13 +72,17 @@ class DeviceWriteSerializer(serializers.ModelSerializer):
         if not validated_data.get('protocol'):
             validated_data['protocol'] = MAKE_PROTOCOL.get(make, Device.PROTOCOL_CUSTOM)
         if make == Device.MAKE_AVALON and not validated_data.get('port'):
-            validated_data['port'] = 4028
+            validated_data['port'] = PROTOCOL_PORT.get(validated_data['protocol'], 4028)
         return super().create(validated_data)
 
     def update(self, instance, validated_data):
         make = validated_data.get('make', instance.make)
         if 'protocol' in validated_data and not validated_data['protocol']:
             validated_data['protocol'] = MAKE_PROTOCOL.get(make, instance.protocol)
+        protocol = validated_data.get('protocol', instance.protocol)
+        # The old port belongs to the old firmware
+        if make == Device.MAKE_AVALON and protocol != instance.protocol and 'port' not in validated_data:
+            validated_data['port'] = PROTOCOL_PORT.get(protocol)
         return super().update(instance, validated_data)
 
 

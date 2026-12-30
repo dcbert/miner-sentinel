@@ -52,7 +52,8 @@ def test_unreachable_gives_a_sentence():
 def test_avalon_refused():
     sock = MagicMock()
     sock.connect.side_effect = ConnectionRefusedError(111, 'Connection refused')
-    with patch.object(discovery.socket, 'socket', return_value=sock):
+    no_web = patch.object(discovery.requests, 'get', side_effect=requests.exceptions.ConnectionError('refused'))
+    with patch.object(discovery.socket, 'socket', return_value=sock), no_web:
         data = post({'make': 'avalon', 'ip_address': '192.168.1.60'}).get_json()
     assert data['error'].startswith('192.168.1.60 refused the connection on port 4028.')
     sock.close.assert_called_once()

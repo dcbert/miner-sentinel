@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import psycopg2
 import requests
 from collectors.http_host import http_host
+from collectors.mujina_collector import DETAIL_PATH, MINER_PATH, POOLS_PATH, PROTOCOL_MUJINA, SYSTEM_PATH
 from collectors.nerdnos_collector import NerdNOSCollector
 from psycopg2.extras import RealDictCursor
 from redaction import Redactor
@@ -26,6 +27,8 @@ HTTP_ENDPOINTS = {
     'nmaxe': ('api/system/info',),
     'nerdnos': NerdNOSCollector.STATUS_ENDPOINTS,
 }
+
+MUJINA_ENDPOINTS = (MINER_PATH, POOLS_PATH, SYSTEM_PATH, DETAIL_PATH)
 
 SYSTEM_FIELDS = {
     'hostname': 'hostname',
@@ -75,7 +78,8 @@ def read_miner(device):
     """Return (label, reply, error) for each request; reply and error are not yet redacted."""
     make, ip, port = device['make'], device['ip_address'], device.get('port')
     results = []
-    if make == 'avalon':
+    mujina = device.get('protocol') == PROTOCOL_MUJINA
+    if make == 'avalon' and not mujina:
         for command in AVALON_COMMANDS:
             try:
                 results.append((command, _cgminer_reply(ip, int(port or 4028), command), None))
@@ -83,7 +87,8 @@ def read_miner(device):
                 results.append((command, None, str(e) or type(e).__name__))
                 break
     else:
-        for endpoint in HTTP_ENDPOINTS.get(make, ()):
+        # Mujina needs every reply; the other lists are alternatives, and the first that answers is enough
+        for endpoint in MUJINA_ENDPOINTS if mujina else HTTP_ENDPOINTS.get(make, ()):
             label = f'GET /{endpoint}'
             try:
                 with requests.get(
@@ -94,6 +99,8 @@ def read_miner(device):
                     ok, status = response.ok, response.status_code
                 if ok:
                     results.append((label, body, None))
+                    if mujina:
+                        continue
                     break
                 results.append((label, body, f'HTTP {status}'))
             except requests.exceptions.ConnectionError as e:

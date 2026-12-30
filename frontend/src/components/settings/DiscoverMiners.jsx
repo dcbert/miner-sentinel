@@ -38,6 +38,7 @@ export default function DiscoverMiners({ onAdded }) {
         make: item.make,
         ip_address: item.ip_address,
         port: item.port,
+        protocol: item.protocol,
         is_active: true,
       })
       toast({ title: `Added ${item.suggested_name || item.ip_address}` })
