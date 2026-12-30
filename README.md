@@ -10,7 +10,7 @@
 
 ![MinerSentinel Overview](docs/images/overview-dashboard.png)
 
-[![Version](https://img.shields.io/badge/version-1.2.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
 [![Umbrel](https://img.shields.io/badge/Umbrel-Compatible-purple.svg)](https://umbrel.com/)
@@ -31,9 +31,9 @@ MinerSentinel watches the Bitcoin miners on your home network from one dashboard
 
 ## Screenshots
 
-| Overview | Mining | Device details |
+| Overview | Mining | Miner details |
 |----------|--------|----------------|
-| ![Overview](docs/images/overview-dashboard.png) | ![Mining](docs/images/mining-dashboard.png) | ![Device](docs/images/device-details.png) |
+| ![Overview](docs/images/overview-dashboard.png) | ![Mining](docs/images/mining-dashboard.png) | ![Miner](docs/images/device-details.png) |
 
 | Controls | Activity | Analytics |
 |----------|----------|-----------|
