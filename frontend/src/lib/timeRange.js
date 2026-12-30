@@ -21,7 +21,7 @@ export const TIME_RANGE_PRESETS = [
   { key: '90d', label: 'Last 90 days', shortLabel: '90d', hours: 24 * 90 },
 ]
 
-export const DEFAULT_TIME_RANGE_KEY = '30d'
+export const DEFAULT_TIME_RANGE_KEY = '24h'
 
 const PRESET_MAP = Object.fromEntries(TIME_RANGE_PRESETS.map((p) => [p.key, p]))
 
@@ -115,7 +115,7 @@ export function resolveTimeRange(stored, now = new Date()) {
  */
 export function toTimeRangeParams(range) {
   if (!range) {
-    return { hours: 24 * 30, days: 30 }
+    return { hours: 24, days: 1 }
   }
   const params = {
     hours: range.hours,
@@ -221,13 +221,20 @@ export function saveStoredTimeRange(stored) {
 export function isTimeRangeRoute(pathname) {
   if (!pathname) return false
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return false
-  if (pathname === '/login') return false
+  if (pathname === '/login' || pathname === '/setup') return false
   return true
 }
 
 // ---------------------------------------------------------------------------
 // Adaptive chart time axis (depends on selected window length)
 // ---------------------------------------------------------------------------
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+const UTC_DAY = /^\d{4}-\d{2}-\d{2}(T00:00:00(\.0+)?(Z|\+00:00))?$/
+
+/** A bare date or a UTC midnight: how the API stamps one value per day. */
+export const isWholeDay = (value) => typeof value === 'string' && UTC_DAY.test(value)
 
 /**
  * Parse chart time values: ISO strings, Date, unix seconds/ms, or already-local strings.
@@ -245,25 +252,19 @@ export function parseChartTime(value) {
     const d = new Date(ms)
     return Number.isNaN(d.getTime()) ? null : d
   }
-  const d = new Date(value)
+  // A bare date would otherwise be read as UTC and shown as the day before west of Greenwich
+  const d = new Date(DATE_ONLY.test(value) ? `${value}T00:00:00` : value)
   return Number.isNaN(d.getTime()) ? null : d
 }
 
 /**
  * Pick an axis formatting strategy from the window length in hours.
- *
- * | Span        | Tick label              | Tooltip                          |
- * |-------------|-------------------------|----------------------------------|
- * | ≤ 6h        | HH:mm                   | Mar 5, HH:mm                     |
- * | ≤ 48h       | Mar 5 HH:mm             | Mar 5, HH:mm                     |
- * | ≤ 14d       | Mar 5                   | Mar 5, HH:mm                     |
- * | > 14d       | Mar 5                   | Mar 5, YYYY HH:mm                |
+ * Up to 48 h the ticks are clock times, above that they are dates.
+ * Both follow the locale, so the 12 or 24 hour clock is the user's.
  *
  * @param {number} hours
  * @returns {{
  *   bucket: 'minutes' | 'hours' | 'days' | 'weeks',
- *   minTickGap: number,
- *   interval: 'preserveStartEnd' | number,
  *   tick: (value: any) => string,
  *   tooltip: (value: any) => string,
  * }}
@@ -277,81 +278,49 @@ export function getChartTimeAxisConfig(hours) {
     return d.toLocaleString(undefined, opts)
   }
 
-  if (h <= 6) {
-    return {
-      bucket: 'minutes',
-      minTickGap: 48,
-      interval: 'preserveStartEnd',
-      tick: (value) =>
-        fmt(value, { hour: '2-digit', minute: '2-digit' }),
-      tooltip: (value) =>
-        fmt(value, {
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-    }
-  }
+  const clock = (value) => fmt(value, { hour: 'numeric', minute: '2-digit' })
+  const day = (value) => fmt(value, { month: 'short', day: 'numeric' })
 
-  if (h <= 48) {
-    return {
-      bucket: 'hours',
-      minTickGap: 56,
-      interval: 'preserveStartEnd',
-      tick: (value) =>
-        fmt(value, {
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-      tooltip: (value) =>
-        fmt(value, {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-    }
-  }
-
-  if (h <= 24 * 14) {
-    return {
-      bucket: 'days',
-      minTickGap: 64,
-      interval: 'preserveStartEnd',
-      tick: (value) =>
-        fmt(value, { month: 'short', day: 'numeric' }),
-      tooltip: (value) =>
-        fmt(value, {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-    }
-  }
-
-  // 30d / 90d / long custom — wider gaps so ticks don't collapse to one day
   return {
-    bucket: 'weeks',
-    minTickGap: 96,
-    // Let Recharts skip dense ticks; preserve ends so range is visible
-    interval: 'preserveStartEnd',
-    tick: (value) =>
-      fmt(value, { month: 'short', day: 'numeric' }),
+    bucket: h <= 6 ? 'minutes' : h <= 48 ? 'hours' : h <= 24 * 14 ? 'days' : 'weeks',
+    tick: h <= 48 ? clock : day,
     tooltip: (value) =>
       fmt(value, {
-        year: 'numeric',
+        ...(h > 24 * 14 ? { year: 'numeric' } : h > 6 ? { weekday: 'short' } : {}),
         month: 'short',
         day: 'numeric',
-        hour: '2-digit',
+        hour: 'numeric',
         minute: '2-digit',
       }),
   }
+}
+
+const MINUTE_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360, 720, 1440]
+const DAY_STEPS = [1, 2, 3, 5, 7, 10, 14, 21, 30]
+
+/**
+ * Evenly spaced ticks on round local times between two timestamps (ms), at most `maxTicks`.
+ * `byDay` keeps them on midnights even for a short span.
+ */
+export function getTimeTicks(from, to, maxTicks = 6, byDay = to - from > 48 * 3600000) {
+  const span = to - from
+  if (!(span > 0)) return []
+  const steps = byDay ? DAY_STEPS : MINUTE_STEPS
+  const unit = byDay ? 86400000 : 60000
+  const step = steps.find((s) => span / (s * unit) < maxTicks) || steps[steps.length - 1]
+  const start = new Date(from)
+  start.setHours(0, 0, 0, 0)
+  const ticks = []
+  // Calendar fields, not fixed offsets, so a clock change does not move the ticks off the hour
+  for (let i = 0; ; i += 1) {
+    const d = new Date(start)
+    if (byDay) d.setDate(d.getDate() + i * step)
+    else d.setMinutes(i * step)
+    const t = d.getTime()
+    if (t > to) break
+    if (t >= from && t !== ticks[ticks.length - 1]) ticks.push(t)
+  }
+  return ticks
 }
 
 /**

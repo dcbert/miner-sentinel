@@ -72,6 +72,17 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
+  const updateUser = useCallback((changes) => {
+    setUser((current) => (current ? { ...current, ...changes } : current))
+  }, [])
+
+  useEffect(() => {
+    window.__authPasswordRequired = () => updateUser({ must_change_password: true })
+    return () => {
+      delete window.__authPasswordRequired
+    }
+  }, [updateUser])
+
   // Check auth on mount
   useEffect(() => {
     checkAuth()
@@ -93,6 +104,7 @@ export function AuthProvider({ children }) {
     logout,
     checkAuth,
     handleUnauthorized,
+    updateUser,
   }
 
   return (
@@ -108,6 +120,12 @@ export function useAuth() {
     throw new Error('useAuth must be used within an AuthProvider')
   }
   return context
+}
+
+/** The server refuses changes by a user too. Without a provider (a single part in a test) nothing is hidden. */
+export function useIsAdmin() {
+  const context = useContext(AuthContext)
+  return context ? context.user?.role === 'admin' : true
 }
 
 export default AuthContext

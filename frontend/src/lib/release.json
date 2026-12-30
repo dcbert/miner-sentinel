@@ -1,0 +1,29 @@
+{
+  "version": "1.2.1",
+  "date": "2026-12-15",
+  "summary": "Bug-fix release: Avalon Q support, Umbrel installs now use their own secret key, and a batch of fixes for ports, alerts, discovery and the Docker setup. Adds a documentation site.",
+  "sections": [
+    {
+      "title": "Added",
+      "items": [
+        "**Documentation site** — VitePress site with setup guides, one page per supported miner, alerts, controls, troubleshooting and reference, published at https://dcbert.github.io/miner-sentinel/.",
+        "**Remove saved notification secrets** — Settings → Notifications gets a **Remove** button for the saved Telegram token, Discord webhook, ntfy token, Gotify token and webhook URL; the API accepts `clear_secrets`.",
+        "**Subnet field for Discover LAN** — optional subnet input (e.g. `192.168.0.0/24`) next to **Discover LAN**."
+      ]
+    },
+    {
+      "title": "Fixed",
+      "items": [
+        "**Avalon Q** — temperature, power, fan, frequency and voltage were always 0. The collector now reads the Q's `MM ID0:Summary` and `HBinfo` estats fields; Avalon Nano 3/3S output is unchanged. Memory % on the Q is not verified yet.",
+        "**Umbrel secret key** — Umbrel installs ran with the public default Django secret key because `DJANGO_SECRET_KEY` and `DJANGO_DEBUG` were ignored; they are now read as fallbacks. The key changes once on upgrade, so everyone is logged out once and has to log in again; no data is lost.",
+        "**Device port** — the Bitaxe, NMAxe and NerdNOS collectors and the Avalon stall restart now use the port set on the device.",
+        "**Telegram** — no more Telegram alerts when Telegram is disabled in Settings, even if the `TELEGRAM_*` environment variables are set. An install that relied only on those variables must now set `TELEGRAM_ENABLED=true`.",
+        "**Polling interval** — new installs poll every 2 minutes instead of 15; existing installs keep their stored value.",
+        "**Advisor** — no longer offers Reboot for offline devices or Fan 100% for devices that went offline, since those actions always failed.",
+        "**Discover LAN** — scans the /24 of every registered miner plus the typed subnet, instead of the author's hardcoded `192.168.1.0/24`; subnets larger than /24 or invalid ones return a clear 400.",
+        "**docker-compose.prod.yml** — uses the published `dcbert/minersentinel-*` images, working healthchecks, a login on first start, and waits for the backend migrations before starting the data service.",
+        "**Docker dev setup** — API calls go through the dev server proxy, so the app works when opened from another computer, and the dev server no longer crashes on first load with esbuild 0.28."
+      ]
+    }
+  ]
+}

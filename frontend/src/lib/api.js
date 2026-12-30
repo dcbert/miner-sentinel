@@ -53,7 +53,12 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const { status, data } = error.response || {}
+    if (status === 403 && data?.code === 'password_change_required') {
+      window.__authPasswordRequired?.()
+    }
+    // DRF answers 403, not 401, when the session has ended
+    if (status === 401 || (status === 403 && data?.detail === 'Authentication credentials were not provided.')) {
       localStorage.removeItem('sessionToken')
       // Call auth context logout if available (set by AuthProvider)
       if (typeof window.__authLogout === 'function') {

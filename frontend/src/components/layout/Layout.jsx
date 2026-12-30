@@ -1,4 +1,7 @@
+import BlockFoundBanner from '@/components/feedback/BlockFoundBanner'
 import GlobalTimeRange from '@/components/layout/GlobalTimeRange'
+import AppVersion from '@/components/release/AppVersion'
+import WhatsNewDialog from '@/components/release/WhatsNewDialog'
 import { useTheme } from '@/components/theme-provider'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toaster'
@@ -9,13 +12,12 @@ import {
   GITHUB_REPO_URL,
 } from '@/lib/projectLinks'
 import { isTimeRangeRoute } from '@/lib/timeRange'
+import useDocumentTitle from '@/lib/useDocumentTitle'
 import { cn } from '@/lib/utils'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import {
   Bell,
-  Bitcoin,
-  CircleDot,
   Cpu,
-  Github,
   Home,
   LogOut,
   Menu,
@@ -25,7 +27,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 /**
@@ -90,23 +92,21 @@ const NAV_SECTIONS = [
 const PAGE_META = {
   '/': {
     title: 'Overview',
-    description: 'Fleet health and live performance',
   },
   '/mining': {
     title: 'Mining',
-    description: 'Devices, pool stats, and history',
   },
   '/analytics': {
     title: 'Analytics',
-    description: 'Predictions, energy, and cost',
   },
   '/activity': {
     title: 'Activity',
-    description: 'Alerts, records, and fleet events',
   },
   '/settings': {
     title: 'Settings',
-    description: 'Devices, pool, notifications, and appearance',
+  },
+  '/setup': {
+    title: 'Setup guide',
   },
 }
 
@@ -117,20 +117,20 @@ function resolvePageMeta(pathname) {
     pathname.startsWith('/bitaxe/') ||
     pathname.startsWith('/avalon/')
   ) {
-    const parts = pathname.split('/').filter(Boolean)
-    // /devices/:make/:deviceId
-    const make = parts[0] === 'devices' ? parts[1] : parts[0]
-    return {
-      title: 'Device',
-      description: make ? `${make} · hardware detail and trends` : 'Hardware detail and trends',
-      isDevice: true,
-    }
+    return { title: 'Miner', isDevice: true }
   }
   for (const [path, meta] of Object.entries(PAGE_META)) {
     if (path !== '/' && pathname.startsWith(path)) return meta
   }
-  return { title: 'Dashboard', description: null }
+  return { title: 'Dashboard' }
 }
+
+const PLACEHOLDER_EMAIL = /@(example\.(com|org|net)|umbrel\.local|localhost)$/i
+
+const FOOTER_LINK = cn(
+  'inline-flex h-11 items-center rounded-md px-2.5 text-xs text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground md:h-8',
+  'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+)
 
 function isNavActive(item, pathname) {
   return item.match(pathname)
@@ -143,9 +143,14 @@ export default function Layout({ children }) {
   const { theme, setTheme } = useTheme()
   const showTimeRange = isTimeRangeRoute(location.pathname)
   const page = resolvePageMeta(location.pathname)
+  useDocumentTitle(location.pathname, page.title)
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } catch (error) {
+      console.error('Logout error:', error)
+    }
     window.location.href = '/login'
   }
 
@@ -159,7 +164,16 @@ export default function Layout({ children }) {
   const themeLabel =
     theme === 'system' ? 'Theme: system' : theme === 'light' ? 'Theme: light' : 'Theme: dark'
 
-  const initials = (user?.username || 'U').slice(0, 2).toUpperCase()
+  // Installs without a real address get a placeholder one, which says nothing
+  const email = PLACEHOLDER_EMAIL.test(user?.email || '') ? null : user?.email
+
+  // The drawer traps focus, so it must not stay open when the sidebar takes over
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 768px)')
+    const close = () => desktop.matches && setMobileMenuOpen(false)
+    desktop.addEventListener('change', close)
+    return () => desktop.removeEventListener('change', close)
+  }, [])
 
   const copyDonateAddress = async () => {
     try {
@@ -174,7 +188,7 @@ export default function Layout({ children }) {
     }
   }
 
-  const sidebar = (
+  const sidebar = (inDrawer) => (
     <>
       {/* Brand */}
       <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border/80 px-4">
@@ -191,19 +205,22 @@ export default function Layout({ children }) {
             className="h-7 w-7 shrink-0 rounded-md object-cover"
             draggable={false}
           />
-          <span className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+          <span className="truncate text-sm font-semibold tracking-tight text-foreground">
             MinerSentinel
           </span>
         </Link>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="ml-auto h-8 w-8 shrink-0 md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-label="Close menu"
-        >
-          <X className="h-4 w-4" />
-        </Button>
+        {inDrawer && (
+          <DialogPrimitive.Close asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ml-auto shrink-0 md:hidden"
+              aria-label="Close menu"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </DialogPrimitive.Close>
+        )}
       </div>
 
       {/* Navigation */}
@@ -211,7 +228,7 @@ export default function Layout({ children }) {
         <div className="space-y-5">
           {NAV_SECTIONS.map((section) => (
             <div key={section.id}>
-              <p className="mb-1.5 px-2 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground/80">
+              <p className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
                 {section.label}
               </p>
               <ul className="space-y-0.5">
@@ -225,10 +242,10 @@ export default function Layout({ children }) {
                         onClick={() => setMobileMenuOpen(false)}
                         aria-current={active ? 'page' : undefined}
                         className={cn(
-                          'group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] outline-none transition-colors',
+                          'group relative flex h-11 items-center gap-2.5 rounded-md px-2.5 text-sm outline-none transition-colors md:h-9',
                           'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                           active
-                            ? 'bg-accent font-medium text-accent-foreground'
+                            ? 'bg-accent font-medium text-foreground'
                             : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
                         )}
                       >
@@ -236,7 +253,7 @@ export default function Layout({ children }) {
                         <span
                           className={cn(
                             'absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full transition-opacity',
-                            active ? 'bg-foreground opacity-100' : 'opacity-0',
+                            active ? 'bg-primary opacity-100' : 'opacity-0',
                           )}
                           aria-hidden
                         />
@@ -258,84 +275,28 @@ export default function Layout({ children }) {
         </div>
       </nav>
 
-      {/* Support */}
-      <div className="shrink-0 border-t border-border/80 px-3 py-2.5">
-        <p className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground/80">
-          Support
-        </p>
-        <div className="flex items-center gap-0.5">
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="View on GitHub"
-            className={cn(
-              'inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-[12px]',
-              'text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground',
-              'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-            )}
-          >
-            <Github className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span className="truncate">GitHub</span>
-          </a>
-          <a
-            href={GITHUB_ISSUES_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Report an issue"
-            className={cn(
-              'inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-[12px]',
-              'text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground',
-              'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-            )}
-          >
-            <CircleDot className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span className="truncate">Issue</span>
-          </a>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 flex-1 gap-1.5 px-2 text-[12px] text-muted-foreground hover:text-foreground"
-            onClick={copyDonateAddress}
-            title="Copy BTC donate address"
-            aria-label="Copy BTC donate address"
-          >
-            <Bitcoin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span className="truncate">Donate</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Account */}
+      {/* Account, support and version */}
       <div className="shrink-0 border-t border-border/80 p-3">
-        <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1">
-          <div
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[11px] font-semibold tabular-nums text-muted-foreground"
-            aria-hidden
+        <div className="flex items-center gap-1">
+          <Link
+            to="/settings?tab=users"
+            onClick={() => setMobileMenuOpen(false)}
+            title="Your account"
+            className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-md px-2.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
           >
-            {initials}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-medium leading-tight text-foreground">
+            <p className="truncate text-sm font-medium leading-tight text-foreground">
               {user?.username || 'User'}
             </p>
-            {user?.email ? (
-              <p
-                className="truncate text-[11px] leading-tight text-muted-foreground"
-                title={user.email}
-              >
-                {user.email}
-              </p>
-            ) : (
-              <p className="truncate text-[11px] leading-tight text-muted-foreground">
-                Signed in
+            {email && (
+              <p className="truncate text-xs leading-tight text-muted-foreground" title={email}>
+                {email}
               </p>
             )}
-          </div>
+          </Link>
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+            className="shrink-0 text-muted-foreground"
             onClick={cycleTheme}
             title={themeLabel}
             aria-label={themeLabel}
@@ -345,7 +306,7 @@ export default function Layout({ children }) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+            className="shrink-0 text-muted-foreground"
             onClick={handleLogout}
             title="Sign out"
             aria-label="Sign out"
@@ -353,12 +314,32 @@ export default function Layout({ children }) {
             <LogOut className="h-4 w-4" strokeWidth={1.75} />
           </Button>
         </div>
+        <div className="mt-1 flex flex-wrap items-center">
+          <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" title="View on GitHub" className={FOOTER_LINK}>
+            GitHub
+          </a>
+          <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer" title="Report an issue" className={FOOTER_LINK}>
+            Report issue
+          </a>
+          <button
+            type="button"
+            className={FOOTER_LINK}
+            onClick={copyDonateAddress}
+            title="Copy BTC donate address"
+            aria-label="Copy BTC donate address"
+          >
+            Donate
+          </button>
+        </div>
+        <AppVersion className="mt-1 block px-2.5" />
       </div>
     </>
   )
 
   return (
     <div className="min-h-screen bg-background safe-top safe-bottom">
+      <WhatsNewDialog />
+
       {/* Desktop sidebar */}
       <aside
         className={cn(
@@ -367,88 +348,46 @@ export default function Layout({ children }) {
           'md:flex',
         )}
       >
-        {sidebar}
+        {sidebar(false)}
       </aside>
-
-      {/* Mobile drawer */}
-      <aside
-        className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-[min(16.5rem,85vw)] flex-col border-r border-border bg-background shadow-xl transition-transform duration-200 ease-out md:hidden',
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full',
-        )}
-      >
-        {sidebar}
-      </aside>
-
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-background/60 backdrop-blur-[2px] md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-hidden
-        />
-      )}
 
       {/* Main column */}
       <div className="md:pl-60">
-        {/* Mobile header */}
-        <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-md md:hidden">
-          <div className="flex h-14 items-center gap-3 px-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 shrink-0"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open menu"
-            >
-              <Menu className="h-5 w-5" />
-            </Button>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold leading-none">
+        <header className="sticky top-0 z-30 border-b border-border/80 bg-background">
+          <div className="mx-auto flex h-14 max-w-screen-2xl items-center gap-2 px-3 sm:gap-4 md:px-6 lg:px-8">
+            <DialogPrimitive.Root open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <DialogPrimitive.Trigger asChild>
+                <Button variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label="Open menu">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </DialogPrimitive.Trigger>
+              <DialogPrimitive.Portal>
+                <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/60 md:hidden" />
+                <DialogPrimitive.Content
+                  aria-describedby={undefined}
+                  className="safe-top safe-bottom fixed inset-y-0 left-0 z-50 flex w-[min(16.5rem,85vw)] flex-col border-r bg-background shadow-xl md:hidden"
+                >
+                  <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
+                  {sidebar(true)}
+                </DialogPrimitive.Content>
+              </DialogPrimitive.Portal>
+            </DialogPrimitive.Root>
+            {/* A miner page has its own H1 and breadcrumb */}
+            {page.isDevice ? (
+              <div className="flex-1" />
+            ) : (
+              <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight text-foreground md:text-2xl">
                 {page.title}
-              </p>
-              {page.description && (
-                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                  {page.description}
-                </p>
-              )}
-            </div>
-          </div>
-          {showTimeRange && (
-            <div className="border-t border-border/60 px-3 py-2">
-              <GlobalTimeRange compact className="w-full" />
-            </div>
-          )}
-        </header>
-
-        {/* Desktop header */}
-        <header className="sticky top-0 z-30 hidden border-b border-border/80 bg-background/90 backdrop-blur-md md:block">
-          <div className="flex h-14 items-center justify-between gap-6 px-6">
-            <div className="min-w-0">
-              {/* Device detail pages own the H1 (device name); chrome uses a label. */}
-              {page.isDevice ? (
-                <p className="truncate text-sm font-semibold tracking-tight text-foreground">
-                  {page.title}
-                </p>
-              ) : (
-                <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">
-                  {page.title}
-                </h1>
-              )}
-              {page.description && (
-                <p className="truncate text-[12px] text-muted-foreground">
-                  {page.description}
-                </p>
-              )}
-            </div>
-            {showTimeRange && (
-              <div className="shrink-0">
-                <GlobalTimeRange />
-              </div>
+              </h1>
             )}
+            {showTimeRange && <GlobalTimeRange className="shrink-0" />}
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 lg:p-8">{children}</main>
+        <main tabIndex={-1} className="mx-auto max-w-screen-2xl p-4 outline-none sm:p-6 lg:p-8">
+          <BlockFoundBanner />
+          {children}
+        </main>
       </div>
     </div>
   )

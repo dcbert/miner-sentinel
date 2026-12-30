@@ -22,9 +22,9 @@
     --secondary-foreground: oklch(0.4461 0.0263 256.8018);
     --muted: oklch(0.9846 0.0017 247.8389);
     --muted-foreground: oklch(0.5510 0.0234 264.3637);
-    --accent: oklch(0.9869 0.0214 95.2774);
-    --accent-foreground: oklch(0.4732 0.1247 46.2007);
-    --destructive: oklch(0.6368 0.2078 25.3313);
+    --accent: oklch(0.955 0.002 260);
+    --accent-foreground: oklch(0.2686 0 0);
+    --destructive: oklch(0.5500 0.2000 25.3313);
     --destructive-foreground: oklch(1.0000 0 0);
     --border: oklch(0.9276 0.0058 264.5313);
     --input: oklch(0.6400 0 0);
@@ -38,8 +38,8 @@
     --sidebar-foreground: oklch(0.2686 0 0);
     --sidebar-primary: oklch(0.7686 0.1647 70.0804);
     --sidebar-primary-foreground: oklch(1.0000 0 0);
-    --sidebar-accent: oklch(0.9869 0.0214 95.2774);
-    --sidebar-accent-foreground: oklch(0.4732 0.1247 46.2007);
+    --sidebar-accent: oklch(0.955 0.002 260);
+    --sidebar-accent-foreground: oklch(0.2686 0 0);
     --sidebar-border: oklch(0.9276 0.0058 264.5313);
     --sidebar-ring: oklch(0.7686 0.1647 70.0804);
     --radius: 0.625rem;
@@ -56,10 +56,10 @@
     --status-unknown-fg: oklch(0.45 0.02 260);
     --surface-sunken: oklch(0.975 0.002 260);
     --surface-elevated: oklch(1 0 0);
-    --metric-hashrate: var(--chart-1);
-    --metric-power: var(--chart-2);
-    --metric-temp: var(--chart-3);
-    --metric-shares: var(--chart-4);
+    --metric-hashrate: oklch(0.67 0.16 66);
+    --metric-power: oklch(0.5 0.17 295);
+    --metric-temp: oklch(0.55 0.1 190);
+    --metric-shares: oklch(0.5 0.02 260);
     --make-1: oklch(0.55 0.14 250);
     --make-2: oklch(0.55 0.16 300);
     --make-3: oklch(0.55 0.12 180);
@@ -83,10 +83,10 @@
     --secondary-foreground: oklch(0.9219 0 0);
     --muted: oklch(0.2393 0 0);
     --muted-foreground: oklch(0.7155 0 0);
-    --accent: oklch(0.4732 0.1247 46.2007);
-    --accent-foreground: oklch(0.9243 0.1151 95.7459);
-    --destructive: oklch(0.6368 0.2078 25.3313);
-    --destructive-foreground: oklch(0.9219 0 0);
+    --accent: oklch(0.31 0 0);
+    --accent-foreground: oklch(0.9219 0 0);
+    --destructive: oklch(0.5500 0.2000 25.3313);
+    --destructive-foreground: oklch(1.0000 0 0);
     --border: oklch(0.3715 0 0);
     --input: oklch(0.5800 0 0);
     --ring: oklch(0.7686 0.1647 70.0804);
@@ -99,8 +99,8 @@
     --sidebar-foreground: oklch(0.9219 0 0);
     --sidebar-primary: oklch(0.7686 0.1647 70.0804);
     --sidebar-primary-foreground: oklch(1.0000 0 0);
-    --sidebar-accent: oklch(0.4732 0.1247 46.2007);
-    --sidebar-accent-foreground: oklch(0.9243 0.1151 95.7459);
+    --sidebar-accent: oklch(0.31 0 0);
+    --sidebar-accent-foreground: oklch(0.9219 0 0);
     --sidebar-border: oklch(0.3715 0 0);
     --sidebar-ring: oklch(0.7686 0.1647 70.0804);
     --radius: 0.625rem;
@@ -116,10 +116,10 @@
     --status-unknown-fg: oklch(0.7 0.02 260);
     --surface-sunken: oklch(0.22 0 0);
     --surface-elevated: oklch(0.3 0 0);
-    --metric-hashrate: var(--chart-1);
-    --metric-power: var(--chart-2);
-    --metric-temp: var(--chart-3);
-    --metric-shares: var(--chart-4);
+    --metric-hashrate: oklch(0.8369 0.1644 84.4286);
+    --metric-power: oklch(0.74 0.13 295);
+    --metric-temp: oklch(0.76 0.11 190);
+    --metric-shares: oklch(0.72 0.02 260);
     --make-1: oklch(0.7 0.12 250);
     --make-2: oklch(0.72 0.12 300);
     --make-3: oklch(0.7 0.1 180);
@@ -141,83 +141,6 @@
   }
   code, kbd, pre, samp {
     font-family: var(--font-mono);
-  }
-}
-
-@layer components {
-  /* Custom animations for mobile menu */
-  .slide-in-from-left {
-    animation: slideInFromLeft 0.3s ease-out;
-  }
-
-  .slide-out-to-left {
-    animation: slideOutToLeft 0.3s ease-in;
-  }
-
-  /* Avatar gradient animation — amber primary theme */
-  .gradient-avatar {
-    background: linear-gradient(
-      45deg,
-      oklch(0.7686 0.1647 70.0804),
-      oklch(0.6658 0.1574 58.3183),
-      oklch(0.5553 0.1455 48.9975)
-    );
-    background-size: 300% 300%;
-    animation: gradientShift 3s ease infinite;
-  }
-
-  /* Glassmorphism effect for mobile menu button */
-  .glass-button {
-    backdrop-filter: blur(8px);
-    background: color-mix(in oklch, var(--background) 10%, transparent);
-    border: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
-  }
-
-  .glass-button:hover {
-    background: color-mix(in oklch, var(--background) 15%, transparent);
-  }
-
-  /* Smooth logout button hover effect */
-  .logout-hover {
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .logout-hover:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px color-mix(in oklch, var(--foreground) 15%, transparent);
-  }
-
-  /* Login form enhancements */
-  .login-input {
-    transition: all 0.3s ease;
-    background: color-mix(in oklch, var(--background) 5%, transparent);
-    backdrop-filter: blur(10px);
-  }
-
-  .login-input:focus {
-    background: color-mix(in oklch, var(--background) 10%, transparent);
-    transform: translateY(-1px);
-    box-shadow: 0 8px 25px color-mix(in oklch, var(--primary) 20%, transparent);
-  }
-
-  .login-button {
-    background: linear-gradient(
-      135deg,
-      oklch(0.7686 0.1647 70.0804),
-      oklch(0.6658 0.1574 58.3183)
-    );
-    color: oklch(0 0 0);
-    transition: all 0.3s ease;
-  }
-
-  .login-button:hover {
-    background: linear-gradient(
-      135deg,
-      oklch(0.6658 0.1574 58.3183),
-      oklch(0.5553 0.1455 48.9975)
-    );
-    transform: translateY(-2px);
-    box-shadow: 0 10px 25px color-mix(in oklch, var(--primary) 40%, transparent);
   }
 }
 
@@ -249,77 +172,4 @@
   .status-pulse {
     animation: none !important;
   }
-  .animate-blob,
-  .gradient-avatar {
-    animation: none !important;
-  }
-  .login-button:hover,
-  .login-input:focus {
-    transform: none;
-  }
-}
-
-@keyframes slideInFromLeft {
-  from {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-@keyframes slideOutToLeft {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-}
-
-@keyframes gradientShift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-@keyframes blob {
-  0% {
-    transform: translate(0px, 0px) scale(1);
-  }
-  33% {
-    transform: translate(30px, -50px) scale(1.1);
-  }
-  66% {
-    transform: translate(-20px, 20px) scale(0.9);
-  }
-  100% {
-    transform: translate(0px, 0px) scale(1);
-  }
-}
-
-.animate-blob {
-  animation: blob 7s infinite;
-}
-
-.animation-delay-2000 {
-  animation-delay: 2s;
-}
-
-.animation-delay-4000 {
-  animation-delay: 4s;
-}
-
-.animation-delay-1000 {
-  animation-delay: 1s;
 }

@@ -11,13 +11,11 @@ import {
   formatPercent,
   formatPower,
   formatRelativeTime,
-  formatSatsPerKwh,
   formatShares,
   formatTemp,
   formatTimestamp,
   getFreshnessState,
   parseHashrateString,
-  pickBtcUnit,
 } from '../formatters'
 
 describe('formatNumber', () => {
@@ -139,19 +137,9 @@ describe('formatMoney / formatBtc', () => {
     expect(formatBtc(0.0123)).toBe('0.0123 BTC')
     expect(formatBtc(null)).toBe('—')
   })
-  it('keeps one unit across a list', () => {
-    const list = [0.0000642, 0.0019, 0.0235]
-    expect(pickBtcUnit(list)).toBe('sats')
-    expect(list.map((v) => formatBtc(v, pickBtcUnit(list)))).toEqual(['6,420 sats', '190,000 sats', '2,350,000 sats'])
-    expect(pickBtcUnit([0.002, 0.05])).toBe('btc')
-    expect(formatBtc(0.002, 'btc')).toBe('0.0020 BTC')
-    expect(pickBtcUnit([null])).toBe('btc')
-  })
-  it('formatSatsPerKwh and formatEfficiency', () => {
-    expect(formatSatsPerKwh(143.3374)).toBe('143 sats/kWh')
-    expect(formatSatsPerKwh(1433.3)).toBe('1,433 sats/kWh')
-    expect(formatEfficiency(317.86)).toBe('318 GH/W')
-    expect(formatEfficiency(16.543, 'J/TH')).toBe('16.5 J/TH')
+  it('formatEfficiency', () => {
+    expect(formatEfficiency(317.86)).toBe('318 J/TH')
+    expect(formatEfficiency(16.543)).toBe('16.5 J/TH')
     expect(formatEfficiency(undefined)).toBe('—')
   })
 })

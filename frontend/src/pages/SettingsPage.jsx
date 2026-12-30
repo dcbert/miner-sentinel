@@ -1,1555 +1,269 @@
-import MakeBadge from '@/components/devices/MakeBadge'
-import StatusIndicator from '@/components/status/StatusIndicator'
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectOption } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ErrorState from '@/components/feedback/ErrorState'
+import AboutTab from '@/components/settings/AboutTab'
+import AppearanceTab from '@/components/settings/AppearanceTab'
+import { toSettingsForm, toSettingsPayload } from '@/components/settings/collectorForm'
+import DataTab from '@/components/settings/DataTab'
+import { CHANNELS } from '@/components/settings/alerts/channels'
+import MinersTab from '@/components/settings/MinersTab'
 import NotificationsSettings from '@/components/settings/NotificationsSettings'
-import { useTheme } from '@/components/theme-provider'
+import PoolTab from '@/components/settings/PoolTab'
+import SaveBar from '@/components/settings/SaveBar'
+import UsersSettings from '@/components/users/UsersSettings'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Select, SelectOption } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toaster'
-import api from '@/lib/api';
-import {
-  deviceStatusLabel,
-  getDeviceStatus,
-  isDeviceOnline,
-  makeLabel,
-  clearFieldErrors,
-  mapDeviceApiErrors,
-  slugifyDeviceId,
-  SUPPORTED_MAKES,
-  unwrapList,
-  validateDeviceForm,
-} from '@/lib/devices'
-import { formatRelativeTime, formatTime, formatTimestamp } from '@/lib/formatters'
-import {
-  BTC_DONATE_ADDRESS,
-  GITHUB_ISSUES_URL,
-  GITHUB_REPO_URL,
-} from '@/lib/projectLinks'
-import {
-  AlertCircle,
-  Bell,
-  Bitcoin,
-  CheckCircle2,
-  CircleDot,
-  Clock,
-  Copy,
-  Cpu,
-  DollarSign,
-  Edit,
-  Github,
-  Info,
-  Plus,
-  RefreshCw,
-  Server,
-  Monitor,
-  Moon,
-  Settings as SettingsIcon,
-  Sun,
-  Trash2,
-  Wifi,
-  WifiOff,
-  Radar,
-  Download,
-} from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import api from '@/lib/api'
+import { useIsAdmin } from '@/lib/AuthContext'
+import { fetchCollectorStatus } from '@/lib/collectorStatus'
+import { unwrapList } from '@/lib/devices'
+import { isTabDirty, resolveSettingsTab, saveErrorText, settingsTabs, tabFieldsOf } from '@/lib/settings'
+import useRefreshOnVisible from '@/lib/useRefreshOnVisible'
+import { useCallback, useEffect, useState } from 'react'
+import { useBlocker, useSearchParams } from 'react-router-dom'
 
-const SETTINGS_TABS = ['devices', 'collector', 'notifications', 'appearance', 'about']
+const REFRESH_MS = 60000
 
-function FieldError({ id, message }) {
-  if (!message) return null
+const FIELD_LABELS = {
+  polling_interval_minutes: 'Polling interval',
+  device_check_interval_minutes: 'Look for changed miners every',
+  metrics_retention_days: 'Keep history for',
+  alert_retention_days: 'Keep resolved alerts for',
+  energy_rate: 'Electricity price',
+  energy_currency: 'Currency',
+  energy_second_rate: 'Second price',
+  energy_second_rate_start: 'Second price starts',
+  energy_second_rate_end: 'Second price ends',
+  pool_type: 'Mining pool',
+  ckpool_address: 'Bitcoin address',
+  ckpool_url: 'Server URL',
+  publicpool_address: 'Bitcoin address',
+  publicpool_url: 'API URL',
+  btcpowlab_address: 'Bitcoin address',
+  btcpowlab_url: 'API URL',
+  parasite_address: 'Bitcoin address',
+  parasite_url: 'API URL',
+  quiet_hours_start: 'Quiet hours start',
+  quiet_hours_end: 'Quiet hours end',
+  alert_repeat_minutes: 'Repeat',
+  notification_rules: 'Alert rules',
+  ...Object.fromEntries(CHANNELS.flatMap((c) => c.fields.map((f) => [f.field, f.secret || `${c.name} ${f.label}`]))),
+  webhook_url: 'Webhook URL',
+}
+
+function Loading() {
   return (
-    <p id={id} role="alert" className="text-sm text-red-700 dark:text-red-400">
-      {message}
-    </p>
+    <div className="space-y-4" role="status" aria-label="Loading">
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-16 w-full" />
+    </div>
   )
 }
 
 export default function SettingsPage() {
-  // Device management (unified registry)
-  const [devices, setDevices] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [success, setSuccess] = useState(null)
-  const [discovering, setDiscovering] = useState(false)
-  const [discovered, setDiscovered] = useState([])
-  const [discoverSubnet, setDiscoverSubnet] = useState('')
-
-  // Dialog state
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [dialogMode, setDialogMode] = useState('add') // 'add' or 'edit'
-  const [currentDevice, setCurrentDevice] = useState(null)
-  const [fieldErrors, setFieldErrors] = useState({})
-  const [formError, setFormError] = useState(null)
-  const [idEdited, setIdEdited] = useState(false)
-  const [advancedOpen, setAdvancedOpen] = useState(false)
-
-  // Form state
-  const [formData, setFormData] = useState({
-    device_id: '',
-    device_name: '',
-    make: 'bitaxe',
-    ip_address: '',
-    is_active: true,
-  })
-
-  // Data collector + notification settings (shared API singleton)
-  const [collectorSettings, setCollectorSettings] = useState({
-    polling_interval_minutes: 2,
-    device_check_interval_minutes: 5,
-    pool_type: 'ckpool',
-    ckpool_address: '',
-    ckpool_url: 'https://eusolo.ckpool.org',
-    publicpool_address: '',
-    publicpool_url: 'http://localhost:3334',
-    btcpowlab_address: '',
-    btcpowlab_url: 'https://btcpowlab-pool.com/public/v1',
-    parasite_address: '',
-    parasite_url: 'https://parasite.space/api',
-    telegram_enabled: false,
-    telegram_bot_token: '',
-    telegram_chat_id: '',
-    telegram_bot_token_configured: false,
-    discord_enabled: false,
-    discord_webhook_url: '',
-    discord_webhook_url_configured: false,
-    ntfy_enabled: false,
-    ntfy_url: '',
-    ntfy_token: '',
-    ntfy_token_configured: false,
-    gotify_enabled: false,
-    gotify_url: '',
-    gotify_token: '',
-    gotify_token_configured: false,
-    webhook_enabled: false,
-    webhook_url: '',
-    webhook_url_configured: false,
-    notification_rules: {},
-    quiet_hours_enabled: false,
-    quiet_hours_start: '22:00',
-    quiet_hours_end: '07:00',
-    alert_repeat_minutes: 60,
-    metrics_retention_days: 90,
-    alert_retention_days: 0,
-    energy_rate: 0.12,
-    energy_currency: 'USD',
-    show_revenue_stats: true,
-  })
+  // null until the first good answer, so that no empty list or default value looks real
+  const [devices, setDevices] = useState(null)
+  const [devicesFailed, setDevicesFailed] = useState(false)
+  const [settings, setSettings] = useState(null)
+  const [savedSettings, setSavedSettings] = useState(null)
+  const [settingsFailed, setSettingsFailed] = useState(false)
   const [collectorStatus, setCollectorStatus] = useState(null)
-  const [savingSettings, setSavingSettings] = useState(false)
-  const [collectorDirty, setCollectorDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(null)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [settingsTab, setSettingsTabState] = useState(() => {
-    const tab = searchParams.get('tab')
-    return SETTINGS_TABS.includes(tab) ? tab : 'devices'
-  })
-  const [pendingTab, setPendingTab] = useState(null)
-  const { theme, setTheme } = useTheme()
+  const isAdmin = useIsAdmin()
+  const tabs = settingsTabs(isAdmin)
+  const tab = resolveSettingsTab(searchParams.get('tab'), tabs)
+  const dirty = isTabDirty(tab, settings, savedSettings)
+  // Holds back every way out of unsaved values: tabs, links, the menu and Back
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty &&
+      (nextLocation.pathname !== currentLocation.pathname ||
+        resolveSettingsTab(new URLSearchParams(nextLocation.search).get('tab'), tabs) !== tab),
+  )
 
-
-  // Delete confirmation
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
-  const [deviceToDelete, setDeviceToDelete] = useState(null)
-
-  useEffect(() => {
-    fetchData()
+  const loadDevices = useCallback(async () => {
+    try {
+      const res = await api.get('/api/devices/')
+      setDevices(unwrapList(res.data))
+      setDevicesFailed(false)
+    } catch {
+      setDevicesFailed(true)
+    }
   }, [])
 
-  const fetchData = async () => {
+  // `sent` is the form of a save: fields changed since then keep what the user typed
+  const loadSettings = useCallback(async (sent) => {
     try {
-      setLoading(true)
-      setError(null)
-
-      const [devicesRes, collectorRes, statusRes] = await Promise.all([
-        api.get('/api/devices/').catch(() => ({ data: { results: [] } })),
-        api.get('/api/settings/collector/').catch(() => ({ data: null })),
-        api.get('/api/settings/collector/status/').catch(() => ({ data: null })),
-      ])
-
-      setDevices(unwrapList(devicesRes.data))
-
-      if (collectorRes.data) {
-        setCollectorDirty(false)
-        setCollectorSettings({
-          polling_interval_minutes: collectorRes.data.polling_interval_minutes || 2,
-          device_check_interval_minutes: collectorRes.data.device_check_interval_minutes || 5,
-          pool_type: collectorRes.data.pool_type || 'ckpool',
-          ckpool_address: collectorRes.data.ckpool_address || '',
-          ckpool_url: collectorRes.data.ckpool_url || 'https://eusolo.ckpool.org',
-          publicpool_address: collectorRes.data.publicpool_address || '',
-          publicpool_url: collectorRes.data.publicpool_url || 'http://localhost:3334',
-          btcpowlab_address: collectorRes.data.btcpowlab_address || '',
-          btcpowlab_url: collectorRes.data.btcpowlab_url || 'https://btcpowlab-pool.com/public/v1',
-          parasite_address: collectorRes.data.parasite_address || '',
-          parasite_url: collectorRes.data.parasite_url || 'https://parasite.space/api',
-          telegram_enabled: collectorRes.data.telegram_enabled || false,
-          telegram_bot_token: '', // Never returned from API for security
-          telegram_chat_id: collectorRes.data.telegram_chat_id || '',
-          telegram_bot_token_configured: collectorRes.data.telegram_bot_token_configured || false,
-          discord_enabled: collectorRes.data.discord_enabled || false,
-          discord_webhook_url: '', // Never returned from API for security
-          discord_webhook_url_configured: collectorRes.data.discord_webhook_url_configured || false,
-          ntfy_enabled: collectorRes.data.ntfy_enabled || false,
-          ntfy_url: collectorRes.data.ntfy_url || '',
-          ntfy_token: '',
-          ntfy_token_configured: collectorRes.data.ntfy_token_configured || false,
-          gotify_enabled: collectorRes.data.gotify_enabled || false,
-          gotify_url: collectorRes.data.gotify_url || '',
-          gotify_token: '',
-          gotify_token_configured: collectorRes.data.gotify_token_configured || false,
-          webhook_enabled: collectorRes.data.webhook_enabled || false,
-          webhook_url: '',
-          webhook_url_configured: collectorRes.data.webhook_url_configured || false,
-          notification_rules: collectorRes.data.notification_rules || {},
-          quiet_hours_enabled: collectorRes.data.quiet_hours_enabled || false,
-          quiet_hours_start: collectorRes.data.quiet_hours_start || '22:00',
-          quiet_hours_end: collectorRes.data.quiet_hours_end || '07:00',
-          alert_repeat_minutes: collectorRes.data.alert_repeat_minutes ?? 60,
-          metrics_retention_days: collectorRes.data.metrics_retention_days ?? 90,
-          alert_retention_days: collectorRes.data.alert_retention_days ?? 0,
-          energy_rate: collectorRes.data.energy_rate || 0.12,
-          energy_currency: collectorRes.data.energy_currency || 'USD',
-          show_revenue_stats: collectorRes.data.show_revenue_stats !== undefined ? collectorRes.data.show_revenue_stats : true,
-        })
-      }
-      setCollectorStatus(statusRes?.data || null)
-    } catch (err) {
-      console.error('Error fetching settings data:', err)
-      setError('Failed to load settings')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const updateCollectorSettings = (next) => {
-    setCollectorSettings(next)
-    setCollectorDirty(true)
-  }
-
-  const setSettingsTab = (next) => {
-    setSettingsTabState(next)
-    setSearchParams({ tab: next }, { replace: true })
-  }
-
-  const requestTabChange = (next) => {
-    if (collectorDirty && (settingsTab === 'collector' || settingsTab === 'notifications') && next !== settingsTab) {
-      setPendingTab(next)
-      return
-    }
-    setSettingsTab(next)
-  }
-
-  const copyDonateAddress = async () => {
-    try {
-      await navigator.clipboard.writeText(BTC_DONATE_ADDRESS)
-      toast({ title: 'Address copied', description: 'BTC donate address copied to clipboard' })
+      const res = await api.get('/api/settings/collector/')
+      if (!res.data) throw new Error('No settings in the answer')
+      const loaded = toSettingsForm(res.data)
+      setSettings((current) => {
+        if (!sent) return loaded
+        const typed = Object.keys(current).filter((key) => current[key] !== sent[key])
+        return { ...loaded, ...Object.fromEntries(typed.map((key) => [key, current[key]])) }
+      })
+      setSavedSettings(loaded)
+      setSettingsFailed(false)
+      return true
     } catch {
-      toast({
-        title: 'Copy failed',
-        description: 'Could not copy the donate address',
-        variant: 'destructive',
-      })
+      setSettingsFailed(true)
+      return false
     }
-  }
+  }, [])
 
-  const openAddDialog = () => {
-    setDialogMode('add')
-    setCurrentDevice(null)
-    setFormData({
-      device_id: '',
-      device_name: '',
-      make: 'bitaxe',
-      ip_address: '',
-      is_active: true,
-    })
-    setFieldErrors({})
-    setFormError(null)
-    setIdEdited(false)
-    setAdvancedOpen(false)
-    setDialogOpen(true)
-  }
+  const loadStatus = useCallback(async () => setCollectorStatus(await fetchCollectorStatus()), [])
 
-  const openEditDialog = (device) => {
-    setDialogMode('edit')
-    setCurrentDevice(device)
-    setFormData({
-      device_id: device.device_id,
-      device_name: device.device_name,
-      make: device.make || 'bitaxe',
-      ip_address: device.ip_address,
-      is_active: device.is_active,
-    })
-    setFieldErrors({})
-    setFormError(null)
-    setIdEdited(true)
-    setAdvancedOpen(false)
-    setDialogOpen(true)
-  }
+  const refresh = useCallback(() => Promise.all([loadDevices(), loadStatus()]), [loadDevices, loadStatus])
 
-  const handleSaveDevice = async (e) => {
-    e?.preventDefault()
-    const clientErrors = validateDeviceForm(formData)
-    setFormError(null)
-    setFieldErrors(clientErrors)
-    if (Object.keys(clientErrors).length > 0) {
-      const first = ['device_name', 'device_id', 'ip_address'].find((f) => clientErrors[f])
-      if (first === 'device_id') setAdvancedOpen(true)
-      setTimeout(() => document.getElementById(first)?.focus(), 0)
-      return
+  useEffect(() => {
+    if (!isAdmin) return
+    refresh()
+    loadSettings()
+  }, [isAdmin, refresh, loadSettings])
+
+  // The form is left alone, so that typed values survive
+  useRefreshOnVisible(() => isAdmin && refresh(), { intervalMs: REFRESH_MS })
+
+  const change = (patch) => setSettings((prev) => ({ ...prev, ...patch }))
+
+  useEffect(() => setSaveError(null), [tab])
+
+  // Reload and closing the window can only be held back by the browser's own question
+  useEffect(() => {
+    if (!dirty) return undefined
+    const ask = (event) => {
+      event.preventDefault()
+      event.returnValue = ''
     }
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [dirty])
+
+  const setTab = (next) => setSearchParams({ tab: next }, { replace: true })
+
+  const discard = () => {
+    setSaveError(null)
+    change(tabFieldsOf(tab, savedSettings))
+  }
+
+  const save = async () => {
+    setSaving(true)
+    setSaveError(null)
+    // Only the fields of the open tab can differ from the saved ones
+    const form = { ...savedSettings, ...tabFieldsOf(tab, settings) }
     try {
-      setError(null)
-      const payload = {
-        device_id: formData.device_id,
-        device_name: formData.device_name,
-        make: formData.make,
-        ip_address: formData.ip_address,
-        is_active: formData.is_active,
-      }
-
-      if (dialogMode === 'add') {
-        await api.post('/api/devices/', payload)
-        setSuccess(`${makeLabel(formData.make)} device added successfully`)
-      } else {
-        await api.patch(`/api/devices/${currentDevice.id}/`, payload)
-        setSuccess(`${makeLabel(formData.make)} device updated successfully`)
-      }
-
-      setDialogOpen(false)
-      fetchData()
-      setTimeout(() => setSuccess(null), 3000)
-    } catch (err) {
-      console.error('Error saving device:', err)
-      const data = err.response?.data
-      const mapped = mapDeviceApiErrors(data)
-      if (Object.keys(mapped).length > 0) {
-        setFieldErrors(mapped)
-        if (mapped.device_id) setAdvancedOpen(true)
-        const first = ['device_name', 'device_id', 'ip_address'].find((f) => mapped[f])
-        if (first) setTimeout(() => document.getElementById(first)?.focus(), 0)
-      } else {
-        setFormError(
-          data?.detail ||
-          (data && typeof data === 'object' ? JSON.stringify(data) : null) ||
-          'Failed to save device'
-        )
-      }
-    }
-  }
-
-  const openDeleteDialog = (device) => {
-    setDeviceToDelete(device)
-    setDeleteDialogOpen(true)
-  }
-
-  const handleDeleteDevice = async () => {
-    try {
-      setError(null)
-      await api.delete(`/api/devices/${deviceToDelete.id}/`)
-      setSuccess(`${makeLabel(deviceToDelete.make)} device deleted successfully`)
-      setDeleteDialogOpen(false)
-      setDeviceToDelete(null)
-      fetchData()
-      setTimeout(() => setSuccess(null), 3000)
-    } catch (err) {
-      console.error('Error deleting device:', err)
-      setError(err.response?.data?.detail || 'Failed to delete device')
-    }
-  }
-
-  const handleDiscover = async () => {
-    try {
-      setDiscovering(true)
-      setError(null)
-      const cidr = discoverSubnet.trim()
-      const res = await api.post('/api/devices/discover/', cidr ? { cidr } : {})
-      setDiscovered(res.data?.devices || [])
-      setSuccess(`Discovery found ${res.data?.count ?? 0} device(s)`)
-      setTimeout(() => setSuccess(null), 4000)
-    } catch (err) {
-      console.error('Discovery failed:', err)
-      setError(err.response?.data?.error || 'LAN discovery failed')
-    } finally {
-      setDiscovering(false)
-    }
-  }
-
-  const handleAddDiscovered = async (item) => {
-    try {
-      setError(null)
-      await api.post('/api/devices/', {
-        device_id: item.suggested_device_id || item.ip_address.replace(/\./g, '-'),
-        device_name: item.suggested_name || item.ip_address,
-        make: item.make,
-        ip_address: item.ip_address,
-        port: item.port,
-        is_active: true,
-      })
-      setSuccess(`Added ${item.suggested_name || item.ip_address}`)
-      fetchData()
-      setDiscovered((prev) =>
-        prev.map((d) =>
-          d.ip_address === item.ip_address ? { ...d, already_registered: true } : d,
-        ),
-      )
-      setTimeout(() => setSuccess(null), 3000)
-    } catch (err) {
-      setError(
-        err.response?.data?.device_id?.[0] ||
-          err.response?.data?.detail ||
-          'Failed to add discovered device',
-      )
-    }
-  }
-
-  const handleExportInventory = async () => {
-    try {
-      const res = await api.get('/api/export/inventory.csv', {
-        params: { alerts: true },
-        responseType: 'blob',
-      })
-      const url = URL.createObjectURL(res.data)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = 'minersentinel-inventory.csv'
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      setError('Export failed')
-    }
-  }
-
-  const handleSaveCollectorSettings = async () => {
-    try {
-      setSavingSettings(true)
-      setError(null)
-
-      // Do not send empty secrets (keeps existing server-side values)
-      const payload = { ...collectorSettings }
-      if (!payload.telegram_bot_token) delete payload.telegram_bot_token
-      if (!payload.discord_webhook_url) delete payload.discord_webhook_url
-      if (!payload.ntfy_token) delete payload.ntfy_token
-      if (!payload.gotify_token) delete payload.gotify_token
-      if (!payload.webhook_url) delete payload.webhook_url
-
-      const res = await api.post('/api/settings/collector/', payload)
-      setSuccess(res.data?.message || 'Settings saved successfully')
-      setCollectorDirty(false)
-      // Refresh so notification_rules merges + configured flags update
-      await fetchData()
-      setTimeout(() => setSuccess(null), 3000)
+      const res = await api.post('/api/settings/collector/', toSettingsPayload(form))
+      toast({ title: res.data?.message || 'Settings saved successfully' })
+      // Reload for the merged alert rules and the "configured" flags of secrets
+      if (!(await loadSettings(settings))) setSavedSettings(form)
     } catch (err) {
       console.error('Error saving collector settings:', err)
-      setError(
-        err.response?.data?.error ||
-          err.response?.data?.detail ||
-          (err.response?.data?.errors && JSON.stringify(err.response.data.errors)) ||
-          'Failed to save settings',
-      )
+      setSaveError(saveErrorText(err, FIELD_LABELS, err.response?.data?.detail || 'Failed to save settings'))
     } finally {
-      setSavingSettings(false)
+      setSaving(false)
     }
   }
 
-  const triggerManualPoll = async () => {
-    try {
-      setError(null)
-      await api.post('/api/settings/collector/poll/')
-      setSuccess('Manual data collection triggered')
-      setTimeout(() => setSuccess(null), 3000)
-    } catch (err) {
-      console.error('Error triggering poll:', err)
-      setError('Failed to trigger data collection')
-    }
-  }
+  const settingsFallback = settingsFailed ? (
+    <ErrorState
+      title="Could not load settings"
+      description="Your miners and saved settings are not changed."
+      onRetry={() => loadSettings()}
+    />
+  ) : (
+    <Loading />
+  )
+  const whenLoaded = (render) => (settings ? render() : settingsFallback)
 
-  const formatLastSeen = (lastSeen) => (lastSeen ? formatTimestamp(lastSeen) : 'Never')
-
-  const DeviceTable = ({ devices: rows }) => {
-    if (rows.length === 0) {
-      return (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          No devices configured. Click &quot;Add Device&quot; to get started.
-        </p>
-      )
-    }
-
-    const statusUi = (device) => {
-      const st = getDeviceStatus(device)
-      const dot =
-        st === 'online' ? 'online' : st === 'stale' ? 'stale' : st === 'inactive' ? 'unknown' : 'offline'
-      return <StatusIndicator status={dot} showLabel label={deviceStatusLabel(st)} />
-    }
-
-    return (
-      <>
-        {/* Mobile cards */}
-        <div className="space-y-3 md:hidden">
-          {rows.map((device) => (
-            <div
-              key={`${device.make}-${device.device_id}`}
-              className="rounded-lg border border-border/80 p-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-medium truncate">{device.device_name}</p>
-                  <p className="mt-0.5 font-mono text-xs text-muted-foreground truncate">
-                    {device.device_id} · {device.ip_address}
-                  </p>
-                </div>
-                <MakeBadge make={device.make} />
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                {statusUi(device)}
-                <span className="text-xs text-muted-foreground">
-                  {formatRelativeTime(device.last_seen_at) || 'Never'}
-                </span>
-              </div>
-              <div className="mt-3 flex justify-end gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9"
-                  onClick={() => openEditDialog(device)}
-                  aria-label={`Edit ${device.device_name}`}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 text-destructive hover:text-destructive"
-                  onClick={() => openDeleteDialog(device)}
-                  aria-label={`Delete ${device.device_name}`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Desktop table */}
-        <div className="hidden overflow-x-auto md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Device Name</TableHead>
-                <TableHead>Make</TableHead>
-                <TableHead>Device ID</TableHead>
-                <TableHead>IP Address</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Last Seen</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((device) => (
-                <TableRow key={`${device.make}-${device.device_id}`}>
-                  <TableCell className="font-medium">{device.device_name}</TableCell>
-                  <TableCell>
-                    <MakeBadge make={device.make} />
-                  </TableCell>
-                  <TableCell className="font-mono text-sm">{device.device_id}</TableCell>
-                  <TableCell className="font-mono text-sm">{device.ip_address}</TableCell>
-                  <TableCell>{statusUi(device)}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatRelativeTime(device.last_seen_at) || 'Never'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9"
-                        onClick={() => openEditDialog(device)}
-                        aria-label={`Edit ${device.device_name}`}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9 text-destructive hover:text-destructive"
-                        onClick={() => openDeleteDialog(device)}
-                        aria-label={`Delete ${device.device_name}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </>
-    )
-  }
-
-  if (loading) {
-    return (
-      <div className="p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-48" />
-        </div>
-        <div className="grid gap-6">
-          <Skeleton className="h-64 w-full" />
-          <Skeleton className="h-64 w-full" />
-        </div>
-      </div>
+  let miners = <Loading />
+  if (devices) miners = <MinersTab devices={devices} onReload={loadDevices} />
+  else if (devicesFailed) {
+    miners = (
+      <ErrorState
+        title="Could not load your miners"
+        description="Your miners are not changed. Check that the server is running."
+        onRetry={loadDevices}
+      />
     )
   }
 
   return (
-    <div className="space-y-4 overflow-hidden sm:space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <p className="text-xs text-muted-foreground sm:text-sm">
-          Devices, collector, pool, notifications, and appearance
-          {collectorDirty && (
-            <span className="ml-2 font-medium text-status-warning-fg">· Unsaved changes</span>
-          )}
-        </p>
-        <Button variant="outline" onClick={fetchData} className="w-full sm:w-auto">
-          <RefreshCw className="mr-2 h-4 w-4" />
-          Refresh
-        </Button>
-      </div>
-
-      {/* Alerts */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      {success && (
-        <Alert className="border-green-500/50 bg-green-500/10">
-          <CheckCircle2 className="h-4 w-4 text-green-500" />
-          <AlertDescription className="text-green-500">{success}</AlertDescription>
-        </Alert>
-      )}
-
-      <Tabs value={settingsTab} onValueChange={requestTabChange} className="space-y-6">
-        <TabsList className="flex h-auto w-full flex-nowrap justify-start gap-0.5 overflow-x-auto sm:w-auto">
-          <TabsTrigger value="devices">
-            <Cpu className="h-4 w-4 mr-2" />
-            Devices
-          </TabsTrigger>
-          <TabsTrigger value="collector">
-            <Server className="h-4 w-4 mr-2" />
-            Data Collector
-          </TabsTrigger>
-          <TabsTrigger value="notifications">
-            <Bell className="h-4 w-4 mr-2" />
-            Notifications
-          </TabsTrigger>
-          <TabsTrigger value="appearance">
-            <Sun className="h-4 w-4 mr-2" />
-            Appearance
-          </TabsTrigger>
-          <TabsTrigger value="about">
-            <Info className="h-4 w-4 mr-2" />
-            About
-          </TabsTrigger>
+    <div>
+      {/* Manual: with automatic activation, focus that returns to a tab would open it again */}
+      <Tabs value={tab} onValueChange={setTab} activationMode="manual" className="flex flex-col gap-6">
+        <div className="sm:hidden">
+          <Select aria-label="Settings section" value={tab} onValueChange={setTab} className="h-11">
+            {tabs.map((t) => (
+              <SelectOption key={t.value} value={t.value}>{t.label}</SelectOption>
+            ))}
+          </Select>
+        </div>
+        <TabsList className="hidden sm:flex">
+          {tabs.map((t) => (
+            <TabsTrigger key={t.value} value={t.value}>
+              {t.label}
+            </TabsTrigger>
+          ))}
         </TabsList>
 
-        {/* Devices Tab */}
-        <TabsContent value="devices" className="space-y-4 sm:space-y-6">
-          <Card className="border-border/70 bg-muted/20">
-            <CardContent className="pt-4 pb-4 text-sm text-muted-foreground">
-              <p>
-                <span className="font-medium text-foreground">Discover LAN</span> scans for AxeOS
-                and Avalon miners on your network. Prioritized next actions live in the{' '}
-                <span className="font-medium text-foreground">Advisor</span> panel on the Mining
-                page; per-device Controls (reboot, fan, Avalon workmode) are on each device detail
-                page.
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-                  <Cpu className="h-4 w-4 sm:h-5 sm:w-5" />
-                  Mining Devices
-                </CardTitle>
-                <CardDescription className="text-xs sm:text-sm">
-                  All miner makes in one registry ({devices.length} device{devices.length !== 1 ? 's' : ''})
-                </CardDescription>
-              </div>
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                <Button variant="outline" onClick={handleExportInventory} className="w-full sm:w-auto">
-                  <Download className="h-4 w-4 mr-2" />
-                  Export CSV
-                </Button>
-                <Input
-                  value={discoverSubnet}
-                  onChange={(e) => setDiscoverSubnet(e.target.value)}
-                  placeholder="Subnet, e.g. 192.168.0.0/24"
-                  aria-label="Subnet to scan"
-                  title="Optional. Empty: scan the /24 of every registered miner. Filled: scan only this subnet."
-                  className="w-full sm:w-56"
-                />
-                <Button variant="outline" onClick={handleDiscover} disabled={discovering} className="w-full sm:w-auto">
-                  <Radar className={`h-4 w-4 mr-2 ${discovering ? 'animate-spin' : ''}`} />
-                  {discovering ? 'Scanning…' : 'Discover LAN'}
-                </Button>
-                <Button onClick={openAddDialog} className="w-full sm:w-auto">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Device
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="px-2 sm:px-6">
-              <DeviceTable devices={devices} />
-            </CardContent>
-          </Card>
-
-          {discovered.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Discovered on LAN</CardTitle>
-                <CardDescription>
-                  AxeOS HTTP and cgminer :4028 responses — add unregistered devices to the registry
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {discovered.map((item) => (
-                  <div
-                    key={`${item.make}-${item.ip_address}`}
-                    className="flex flex-col gap-2 rounded-md border border-border/60 p-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium">
-                        {item.suggested_name || item.ip_address}{' '}
-                        <MakeBadge make={item.make} />
-                      </p>
-                      <p className="font-mono text-xs text-muted-foreground">
-                        {item.ip_address}
-                        {item.port ? `:${item.port}` : ''}
-                        {item.model ? ` · ${item.model}` : ''}
-                      </p>
-                    </div>
-                    {item.already_registered ? (
-                      <Badge variant="secondary">Already registered</Badge>
-                    ) : (
-                      <Button size="sm" onClick={() => handleAddDiscovered(item)}>
-                        Add
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
+        <TabsContent value="devices">{miners}</TabsContent>
+        <TabsContent value="pool">
+          {whenLoaded(() => <PoolTab settings={settings} onChange={change} />)}
         </TabsContent>
-
-        {/* Data Collector Tab */}
-        <TabsContent value="collector" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Server className="h-5 w-5" />
-                Data Collector Status
-              </CardTitle>
-              <CardDescription>
-                Monitor and configure the data collection service
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="max-w-2xl space-y-4 overflow-x-auto sm:space-y-6">
-              {/* Status badges */}
-              <div className="flex flex-col sm:flex-row flex-wrap gap-2 sm:gap-4 min-w-0 max-w-full">
-                <div className="flex items-center gap-2">
-                  {collectorStatus?.reachable === false ? (
-                    <Badge variant="outline" className="bg-red-500/10 text-red-500 border-red-500/20">
-                      <AlertCircle className="w-3 h-3 mr-1" />
-                      Unreachable
-                    </Badge>
-                  ) : collectorStatus?.status === 'degraded' ? (
-                    <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
-                      <AlertCircle className="w-3 h-3 mr-1" />
-                      Degraded
-                    </Badge>
-                  ) : collectorStatus?.reachable || collectorStatus?.status === 'healthy' || collectorStatus?.status === 'starting' ? (
-                    <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
-                      <CheckCircle2 className="w-3 h-3 mr-1" />
-                      {collectorStatus?.status === 'starting' ? 'Starting' : 'Healthy'}
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-muted-foreground">
-                      Status unknown
-                    </Badge>
-                  )}
-                </div>
-                {collectorStatus?.next_run && (
-                  <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
-                    <Clock className="w-4 h-4" />
-                    Next run: {formatTime(collectorStatus.next_run)}
-                  </div>
-                )}
-                {collectorStatus?.last_success_at && (
-                  <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
-                    Last success: {formatRelativeTime(collectorStatus.last_success_at)}
-                  </div>
-                )}
-                {collectorStatus?.last_error && (
-                  <div className="w-full text-xs text-amber-600 break-words">
-                    Last error: {collectorStatus.last_error}
-                  </div>
-                )}
-                <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm">
-                  <Cpu className="w-4 h-4" />
-                  {SUPPORTED_MAKES.map((m, i) => (
-                    <span key={m.value}>
-                      {i > 0 ? ', ' : ''}
-                      {devices.filter((d) => d.make === m.value).length} {m.label}
-                    </span>
-                  ))}
-                  {' '}({devices.length} total)
-                </div>
-              </div>
-
-              {/* Settings form */}
-              <div className="grid gap-4 grid-cols-1 w-full max-w-full">
-                <div className="space-y-2 min-w-0 overflow-hidden">
-                  <Label htmlFor="polling_interval" className="text-sm">Polling Interval (minutes)</Label>
-                  <Input
-                    id="polling_interval"
-                    type="number"
-                    min="1"
-                    max="60"
-                    className="w-full"
-                    value={collectorSettings.polling_interval_minutes}
-                    onChange={(e) =>
-                      updateCollectorSettings({
-                        ...collectorSettings,
-                        polling_interval_minutes: parseInt(e.target.value) || 15,
-                      })
-                    }
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    How often to poll devices for new data (home fleets: 1–2 min recommended)
-                  </p>
-                </div>
-
-                <div className="space-y-2 min-w-0 overflow-hidden">
-                  <Label htmlFor="device_check_interval" className="text-sm">Device Check Interval (minutes)</Label>
-                  <Input
-                    id="device_check_interval"
-                    type="number"
-                    min="1"
-                    max="30"
-                    className="w-full"
-                    value={collectorSettings.device_check_interval_minutes}
-                    onChange={(e) =>
-                      updateCollectorSettings({
-                        ...collectorSettings,
-                        device_check_interval_minutes: parseInt(e.target.value) || 5,
-                      })
-                    }
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    How often to check for new or updated devices
-                  </p>
-                </div>
-
-                {/* Pool Type Selection */}
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="pool_type" className="text-sm">Mining Pool</Label>
-                  <Select
-                    id="pool_type"
-                    value={collectorSettings.pool_type}
-                    onValueChange={(value) =>
-                      updateCollectorSettings({
-                        ...collectorSettings,
-                        pool_type: value,
-                      })
-                    }
-                  >
-                    <SelectOption value="ckpool">CKPool (Solo Mining)</SelectOption>
-                    <SelectOption value="publicpool">Public Pool (Local/Self-hosted)</SelectOption>
-                    <SelectOption value="btcpowlab">BTC PoW Lab (Hybrid Solo)</SelectOption>
-                    <SelectOption value="parasite">Parasite Pool</SelectOption>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Select which mining pool to use for statistics collection
-                  </p>
-                </div>
-              </div>
-
-              {/* CKPool Settings */}
-              {collectorSettings.pool_type === 'ckpool' && (
-                <div className="grid gap-4 grid-cols-1 pt-4 border-t w-full max-w-full">
-                  <div className="space-y-2 min-w-0 overflow-hidden">
-                    <Label htmlFor="ckpool_address" className="text-sm">CKPool Bitcoin Address</Label>
-                    <Input
-                      id="ckpool_address"
-                      type="text"
-                      className="w-full"
-                      placeholder="bc1q..."
-                      value={collectorSettings.ckpool_address}
-                      onChange={(e) =>
-                        updateCollectorSettings({
-                          ...collectorSettings,
-                          ckpool_address: e.target.value,
-                        })
-                      }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Your Bitcoin address for CKPool statistics
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 min-w-0 overflow-hidden">
-                    <Label htmlFor="ckpool_url" className="text-sm">CKPool Server</Label>
-                    <Select
-                      id="ckpool_url"
-                      value={
-                        ['https://solo.ckpool.org', 'https://eusolo.ckpool.org', 'https://ussolo.ckpool.org'].includes(collectorSettings.ckpool_url)
-                          ? collectorSettings.ckpool_url
-                          : 'custom'
-                      }
-                      onValueChange={(value) => {
-                        if (value === 'custom') {
-                          updateCollectorSettings({
-                            ...collectorSettings,
-                            ckpool_url: '',
-                          })
-                        } else {
-                          updateCollectorSettings({
-                            ...collectorSettings,
-                            ckpool_url: value,
-                          })
-                        }
-                      }}
-                    >
-                      <SelectOption value="https://solo.ckpool.org">solo.ckpool.org (Main)</SelectOption>
-                      <SelectOption value="https://eusolo.ckpool.org">eusolo.ckpool.org (Europe)</SelectOption>
-                      <SelectOption value="https://ussolo.ckpool.org">ussolo.ckpool.org (US)</SelectOption>
-                      <SelectOption value="custom">Custom Instance</SelectOption>
-                    </Select>
-                    <p className="text-xs text-muted-foreground">
-                      Select your preferred CKPool server or use a custom instance
-                    </p>
-                  </div>
-
-                  {/* Custom CKPool URL input */}
-                  {!['https://solo.ckpool.org', 'https://eusolo.ckpool.org', 'https://ussolo.ckpool.org'].includes(collectorSettings.ckpool_url) && (
-                    <div className="space-y-2 min-w-0 overflow-hidden">
-                      <Label htmlFor="ckpool_custom_url" className="text-sm">Custom CKPool URL</Label>
-                      <Input
-                        id="ckpool_custom_url"
-                        type="text"
-                        className="w-full"
-                        placeholder="https://your-ckpool-instance.com"
-                        value={collectorSettings.ckpool_url}
-                        onChange={(e) =>
-                          updateCollectorSettings({
-                            ...collectorSettings,
-                            ckpool_url: e.target.value,
-                          })
-                        }
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Enter the full URL of your custom CKPool instance (e.g., https://mypool.local:8080)
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* PublicPool Settings */}
-              {collectorSettings.pool_type === 'publicpool' && (
-                <div className="grid gap-4 grid-cols-1 pt-4 border-t w-full max-w-full">
-                  <div className="space-y-2 min-w-0 overflow-hidden">
-                    <Label htmlFor="publicpool_address" className="text-sm">PublicPool Bitcoin Address</Label>
-                    <Input
-                      id="publicpool_address"
-                      type="text"
-                      className="w-full"
-                      placeholder="bc1q..."
-                      value={collectorSettings.publicpool_address}
-                      onChange={(e) =>
-                        updateCollectorSettings({
-                          ...collectorSettings,
-                          publicpool_address: e.target.value,
-                        })
-                      }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Your Bitcoin address for PublicPool statistics
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 min-w-0 overflow-hidden">
-                    <Label htmlFor="publicpool_url" className="text-sm">PublicPool API URL</Label>
-                    <Input
-                      id="publicpool_url"
-                      type="text"
-                      className="w-full"
-                      placeholder="http://localhost:3334"
-                      value={collectorSettings.publicpool_url}
-                      onChange={(e) =>
-                        updateCollectorSettings({
-                          ...collectorSettings,
-                          publicpool_url: e.target.value,
-                        })
-                      }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Your local PublicPool instance URL (e.g., http://192.168.1.100:3334)
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* BTC PoW Lab Settings */}
-              {collectorSettings.pool_type === 'btcpowlab' && (
-                <div className="grid gap-4 grid-cols-1 pt-4 border-t w-full max-w-full">
-                  <div className="space-y-2 min-w-0 overflow-hidden">
-                    <Label htmlFor="btcpowlab_address" className="text-sm">BTC PoW Lab Bitcoin Address</Label>
-                    <Input
-                      id="btcpowlab_address"
-                      type="text"
-                      className="w-full"
-                      placeholder="bc1q..."
-                      value={collectorSettings.btcpowlab_address}
-                      onChange={(e) =>
-                        updateCollectorSettings({
-                          ...collectorSettings,
-                          btcpowlab_address: e.target.value,
-                        })
-                      }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Your verified BTC PoW Lab mining address
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 min-w-0 overflow-hidden">
-                    <Label htmlFor="btcpowlab_url" className="text-sm">BTC PoW Lab API URL</Label>
-                    <Input
-                      id="btcpowlab_url"
-                      type="url"
-                      className="w-full"
-                      placeholder="https://btcpowlab-pool.com/public/v1"
-                      value={collectorSettings.btcpowlab_url}
-                      onChange={(e) =>
-                        updateCollectorSettings({
-                          ...collectorSettings,
-                          btcpowlab_url: e.target.value,
-                        })
-                      }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Read-only public API base URL
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Parasite Pool Settings */}
-              {collectorSettings.pool_type === 'parasite' && (
-                <div className="grid gap-4 grid-cols-1 pt-4 border-t w-full max-w-full">
-                  <div className="space-y-2 min-w-0 overflow-hidden">
-                    <Label htmlFor="parasite_address" className="text-sm">Parasite Bitcoin Address</Label>
-                    <Input
-                      id="parasite_address"
-                      type="text"
-                      className="w-full"
-                      placeholder="bc1q..."
-                      value={collectorSettings.parasite_address}
-                      onChange={(e) =>
-                        updateCollectorSettings({
-                          ...collectorSettings,
-                          parasite_address: e.target.value,
-                        })
-                      }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Your Parasite mining address (must be public on parasite.space)
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 min-w-0 overflow-hidden">
-                    <Label htmlFor="parasite_url" className="text-sm">Parasite API URL</Label>
-                    <Input
-                      id="parasite_url"
-                      type="url"
-                      className="w-full"
-                      placeholder="https://parasite.space/api"
-                      value={collectorSettings.parasite_url}
-                      onChange={(e) =>
-                        updateCollectorSettings({
-                          ...collectorSettings,
-                          parasite_url: e.target.value,
-                        })
-                      }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Public stats API base URL (stratum is parasite.wtf:42069 on the miner)
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Retention */}
-              <div className="pt-4 border-t space-y-4">
-                <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4" />
-                  <Label className="text-base font-medium">Data retention</Label>
-                </div>
-                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="metrics_retention">Metrics retention (days)</Label>
-                    <Input
-                      id="metrics_retention"
-                      type="number"
-                      min="0"
-                      max="3650"
-                      value={collectorSettings.metrics_retention_days ?? 90}
-                      onChange={(e) =>
-                        updateCollectorSettings({
-                          ...collectorSettings,
-                          metrics_retention_days: parseInt(e.target.value, 10) || 0,
-                        })
-                      }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Prune device/pool stats older than this. 0 = keep forever. Default 90.
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="alert_retention">Resolved alert retention (days)</Label>
-                    <Input
-                      id="alert_retention"
-                      type="number"
-                      min="0"
-                      max="3650"
-                      value={collectorSettings.alert_retention_days ?? 0}
-                      onChange={(e) =>
-                        updateCollectorSettings({
-                          ...collectorSettings,
-                          alert_retention_days: parseInt(e.target.value, 10) || 0,
-                        })
-                      }
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Prune resolved Activity events older than this. 0 = forever (open alerts never pruned).
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Cost Analysis Settings */}
-              <div className="pt-4 border-t space-y-4">
-                <div className="flex items-center gap-2">
-                  <DollarSign className="h-4 w-4" />
-                  <Label className="text-base font-medium">Cost Analysis</Label>
-                </div>
-
-                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="energy_rate">Energy Rate (per kWh)</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="energy_rate"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.12"
-                        value={collectorSettings.energy_rate}
-                        onChange={(e) =>
-                          updateCollectorSettings({
-                            ...collectorSettings,
-                            energy_rate: parseFloat(e.target.value) || 0,
-                          })
-                        }
-                        className="flex-1"
-                      />
-                      <Select
-                        value={collectorSettings.energy_currency}
-                        onValueChange={(value) =>
-                          updateCollectorSettings({
-                            ...collectorSettings,
-                            energy_currency: value,
-                          })
-                        }
-                        className="w-24"
-                      >
-                        <SelectOption value="USD">USD</SelectOption>
-                        <SelectOption value="EUR">EUR</SelectOption>
-                        <SelectOption value="GBP">GBP</SelectOption>
-                        <SelectOption value="CHF">CHF</SelectOption>
-                      </Select>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Your electricity cost per kilowatt-hour
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="show_revenue_stats">Show Revenue Statistics</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Enable to show estimated earnings (disable for solo mining)
-                    </p>
-                  </div>
-                  <Switch
-                    id="show_revenue_stats"
-                    checked={collectorSettings.show_revenue_stats}
-                    onCheckedChange={(checked) =>
-                      updateCollectorSettings({
-                        ...collectorSettings,
-                        show_revenue_stats: checked,
-                      })
-                    }
-                  />
-                </div>
-
-              </div>
-
-              {/* Action buttons */}
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-4">
-                <Button onClick={handleSaveCollectorSettings} disabled={savingSettings} className="w-full sm:w-auto">
-                  {savingSettings ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    'Save Settings'
-                  )}
-                </Button>
-                <Button variant="outline" onClick={triggerManualPoll} className="w-full sm:w-auto">
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Trigger Manual Poll
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+        <TabsContent value="alerts" className="space-y-6">
+          {whenLoaded(() => (
+            <NotificationsSettings
+              settings={settings}
+              setSettings={(s) => setSettings((prev) => (typeof s === 'function' ? s(prev) : s))}
+            />
+          ))}
         </TabsContent>
-
-        {/* Notifications Tab */}
-        <TabsContent value="notifications" className="space-y-6">
-          <NotificationsSettings
-            settings={collectorSettings}
-            setSettings={(s) => {
-              setCollectorSettings((prev) => (typeof s === 'function' ? s(prev) : s))
-              setCollectorDirty(true)
-            }}
-            onSave={handleSaveCollectorSettings}
-            saving={savingSettings}
+        <TabsContent value="data">
+          <DataTab
+            settings={settings}
+            onChange={change}
+            fallback={settingsFallback}
+            collector={collectorStatus}
+            onPolled={refresh}
           />
         </TabsContent>
-
-        <TabsContent value="appearance" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base sm:text-lg">Theme</CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
-                Choose light, dark, or match the system preference
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="max-w-md space-y-3">
-              {[
-                { value: 'light', label: 'Light', icon: Sun },
-                { value: 'dark', label: 'Dark', icon: Moon },
-                { value: 'system', label: 'System', icon: Monitor },
-              ].map((opt) => {
-                const Icon = opt.icon
-                const active = theme === opt.value
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setTheme(opt.value)}
-                    className={
-                      'flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors ' +
-                      (active
-                        ? 'border-primary bg-accent/50 text-foreground'
-                        : 'border-border hover:bg-muted/50 text-muted-foreground')
-                    }
-                  >
-                    <Icon className="h-4 w-4" strokeWidth={1.75} />
-                    <span className="font-medium">{opt.label}</span>
-                    {active && <span className="ml-auto text-xs text-primary">Active</span>}
-                  </button>
-                )
-              })}
-            </CardContent>
-          </Card>
+        <TabsContent value="users" className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <UsersSettings />
         </TabsContent>
-
-        <TabsContent value="about" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-                <Info className="h-4 w-4 sm:h-5 sm:w-5" />
-                About MinerSentinel
-              </CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
-                Open-source, self-hosted Bitcoin home-mining monitor. Contributions and issue reports are welcome.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                onClick={() => window.open(GITHUB_REPO_URL, '_blank', 'noopener,noreferrer')}
-              >
-                <Github className="h-4 w-4" strokeWidth={1.75} />
-                View on GitHub
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                onClick={() => window.open(GITHUB_ISSUES_URL, '_blank', 'noopener,noreferrer')}
-              >
-                <CircleDot className="h-4 w-4" strokeWidth={1.75} />
-                Report an issue
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-                <Bitcoin className="h-4 w-4 sm:h-5 sm:w-5" />
-                Support the project
-              </CardTitle>
-              <CardDescription className="text-xs sm:text-sm">
-                To support this project, donate BTC here:
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <code
-                  className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs sm:text-sm"
-                  title={BTC_DONATE_ADDRESS}
-                >
-                  {BTC_DONATE_ADDRESS}
-                </code>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 gap-2"
-                  onClick={copyDonateAddress}
-                >
-                  <Copy className="h-4 w-4" strokeWidth={1.75} />
-                  Copy
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+        <TabsContent value="appearance">
+          <AppearanceTab />
         </TabsContent>
-
+        <TabsContent value="about">
+          <AboutTab />
+        </TabsContent>
       </Tabs>
 
-      {/* Unsaved changes guard */}
-      <Dialog open={!!pendingTab} onOpenChange={(open) => { if (!open) setPendingTab(null) }}>
-        <DialogContent onClose={() => setPendingTab(null)}>
+      {dirty && <SaveBar onSave={save} onDiscard={discard} saving={saving} error={saveError} />}
+
+      <Dialog open={blocker.state === 'blocked'} onOpenChange={(open) => { if (!open) blocker.reset?.() }}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Unsaved changes</DialogTitle>
             <DialogDescription>
-              You have unsaved collector or notification settings. Leave without saving?
+              You have unsaved changes in this tab. Leave without saving?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingTab(null)}>Stay</Button>
+            <Button variant="outline" onClick={() => blocker.reset?.()}>Stay</Button>
             <Button
               variant="destructive"
               onClick={() => {
-                setCollectorDirty(false)
-                setSettingsTab(pendingTab)
-                setPendingTab(null)
-                fetchData()
+                discard()
+                blocker.proceed?.()
               }}
             >
               Discard
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-
-      {/* Add/Edit Device Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent onClose={() => setDialogOpen(false)}>
-          <DialogHeader>
-            <DialogTitle>
-              {dialogMode === 'add' ? 'Add Device' : 'Edit Device'}
-            </DialogTitle>
-            <DialogDescription>
-              {dialogMode === 'add'
-                ? 'Choose the miner make and enter connection details.'
-                : 'Update the device configuration.'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveDevice} noValidate>
-            <div className="grid gap-4 py-4">
-              {formError && (
-                <p role="alert" className="text-sm text-red-700 dark:text-red-400">{formError}</p>
-              )}
-              <div className="grid gap-2">
-                <Label htmlFor="make">Make</Label>
-                <Select
-                  id="make"
-                  value={formData.make}
-                  onValueChange={(value) => setFormData({ ...formData, make: value })}
-                  disabled={dialogMode === 'edit'}
-                >
-                  {SUPPORTED_MAKES.map((m) => (
-                    <SelectOption key={m.value} value={m.value}>{m.label}</SelectOption>
-                  ))}
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  Manufacturer / firmware family (more makes can be added later)
-                </p>
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="device_name">Device Name</Label>
-                <Input
-                  id="device_name"
-                  placeholder="e.g., Living Room Miner"
-                  value={formData.device_name}
-                  onChange={(e) => {
-                    const device_name = e.target.value
-                    setFormData({
-                      ...formData,
-                      device_name,
-                      ...(idEdited ? {} : { device_id: slugifyDeviceId(device_name) }),
-                    })
-                    setFieldErrors((prev) => clearFieldErrors(prev, idEdited ? ['device_name'] : ['device_name', 'device_id']))
-                  }}
-                  aria-invalid={!!fieldErrors.device_name}
-                  aria-describedby={fieldErrors.device_name ? 'device_name-error' : undefined}
-                  className={fieldErrors.device_name ? 'border-destructive' : undefined}
-                />
-                <FieldError id="device_name-error" message={fieldErrors.device_name} />
-                <p className="text-xs text-muted-foreground">
-                  Friendly name for display
-                </p>
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="ip_address">IP Address</Label>
-                <Input
-                  id="ip_address"
-                  placeholder="e.g., 192.168.1.100"
-                  value={formData.ip_address}
-                  onChange={(e) => {
-                    setFormData({ ...formData, ip_address: e.target.value })
-                    setFieldErrors((prev) => clearFieldErrors(prev, ['ip_address']))
-                  }}
-                  aria-invalid={!!fieldErrors.ip_address}
-                  aria-describedby={fieldErrors.ip_address ? 'ip_address-error' : undefined}
-                  className={fieldErrors.ip_address ? 'border-destructive' : undefined}
-                />
-                <FieldError id="ip_address-error" message={fieldErrors.ip_address} />
-                <p className="text-xs text-muted-foreground">
-                  The device&apos;s local network IP address
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label htmlFor="device_active">Active</Label>
-                  <p className="text-xs text-muted-foreground">
-                    Enable data collection for this device
-                  </p>
-                </div>
-                <Switch
-                  id="device_active"
-                  aria-label="Active"
-                  checked={formData.is_active}
-                  onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
-                />
-              </div>
-
-              <details
-                className="rounded-md border border-input px-3 py-2"
-                open={advancedOpen}
-                onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
-              >
-                <summary className="cursor-pointer text-sm font-medium">Advanced</summary>
-                <div className="grid gap-2 pt-3">
-                  <Label htmlFor="device_id">Device ID</Label>
-                  <Input
-                    id="device_id"
-                    placeholder="e.g., bitaxe-001 or living-room"
-                    value={formData.device_id}
-                    onChange={(e) => {
-                      setIdEdited(true)
-                      setFormData({ ...formData, device_id: e.target.value })
-                      setFieldErrors((prev) => clearFieldErrors(prev, ['device_id']))
-                    }}
-                    disabled={dialogMode === 'edit'}
-                    aria-invalid={!!fieldErrors.device_id}
-                    aria-describedby={fieldErrors.device_id ? 'device_id-error' : undefined}
-                    className={fieldErrors.device_id ? 'border-destructive' : undefined}
-                  />
-                  <FieldError id="device_id-error" message={fieldErrors.device_id} />
-                  <p className="text-xs text-muted-foreground">
-                    Filled in from the name. Must be unique within its make.
-                  </p>
-                </div>
-              </details>
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit">
-                {dialogMode === 'add' ? 'Add Device' : 'Save Changes'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent onClose={() => setDeleteDialogOpen(false)}>
-          <DialogHeader>
-            <DialogTitle>Delete Device</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete "{deviceToDelete?.device_name}"? This action cannot be undone.
-              All historical data for this device will also be deleted.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleDeleteDevice}>
-              Delete Device
             </Button>
           </DialogFooter>
         </DialogContent>

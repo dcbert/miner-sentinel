@@ -1,6 +1,6 @@
 /**
  * Single source of truth for metric formatting across dashboards.
- * Prefer importing from here (or @/components/dashboard which re-exports).
+ * Prefer importing from here.
  */
 
 export const MISSING = '—'
@@ -150,21 +150,10 @@ export const formatBtc = (btc, unit = 'auto') => {
   return `${n.toFixed(4)} BTC`
 }
 
-/** One unit for a whole list: sats when its smallest amount is below the sats threshold. */
-export const pickBtcUnit = (values) => {
-  const nums = values.filter((v) => !isMissing(v)).map((v) => Math.abs(Number(v)))
-  return nums.length > 0 && Math.min(...nums) < SATS_THRESHOLD_BTC ? 'sats' : 'btc'
-}
-
-export const formatSatsPerKwh = (sats) => {
-  if (isMissing(sats)) return MISSING
-  return `${formatNumber(sats, 0)} sats/kWh`
-}
-
-/** @param {'GH/W'|'J/TH'} [unit] */
-export const formatEfficiency = (value, unit = 'GH/W') => {
-  if (isMissing(value)) return MISSING
-  return `${sig3(Number(value))} ${unit}`
+/** @param {number|null} value J/TH; 0 means the miner gave no reading */
+export const formatEfficiency = (value) => {
+  if (isMissing(value) || Number(value) <= 0) return MISSING
+  return `${sig3(Number(value))} J/TH`
 }
 
 const toDate = (date) => {
@@ -249,21 +238,6 @@ export const formatAxisHashrate = (value) => {
     return `${(n / 1000).toFixed(1)}T`
   }
   return `${n.toFixed(0)}G`
-}
-
-export const formatAxisShares = (value) => {
-  const n = Number(value)
-  if (!Number.isFinite(n) || n === 0) return '0'
-  if (n >= 1000000000) {
-    return `${(n / 1000000000).toFixed(1)}B`
-  }
-  if (n >= 1000000) {
-    return `${(n / 1000000).toFixed(1)}M`
-  }
-  if (n >= 1000) {
-    return `${(n / 1000).toFixed(1)}K`
-  }
-  return n.toString()
 }
 
 export const formatAxisDifficulty = (value) => {

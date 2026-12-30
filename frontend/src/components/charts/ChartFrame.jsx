@@ -2,39 +2,39 @@ import EmptyState from '@/components/feedback/EmptyState'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { BarChart3 } from 'lucide-react'
 
 /**
- * Consistent chart shell: title, description, badges, loading/empty, height.
+ * Consistent chart shell: title, description, value, loading/empty, height.
  */
 export default function ChartFrame({
   title,
   description,
+  value,
   badge,
   legend,
   loading = false,
   empty = false,
-  emptyTitle = 'No samples in this range',
-  emptyDescription = 'Try a different time range or wait for the next collection cycle.',
+  emptyTitle = 'No data in this range',
+  emptyDescription = 'Choose a longer range, or wait for the next reading.',
   heightClass = 'h-[220px] sm:h-[260px] lg:h-[300px]',
   className,
   children,
 }) {
+  const aside = value != null || badge || legend
   return (
     <Card className={cn(className)}>
-      {(title || description || badge || legend) && (
-        <CardHeader className="pb-2">
+      {(title || description || aside) && (
+        <CardHeader className="pb-2 sm:pb-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              {title && <CardTitle className="text-base font-semibold sm:text-lg">{title}</CardTitle>}
-              {description && (
-                <CardDescription className="text-xs sm:text-sm">{description}</CardDescription>
-              )}
+              {title && <CardTitle className="text-base font-semibold">{title}</CardTitle>}
+              {description && <CardDescription className="mt-1 text-sm">{description}</CardDescription>}
             </div>
-            {(badge || legend) && (
-              <div className="flex flex-wrap items-center gap-2">
+            {aside && (
+              <div className="flex flex-wrap items-center gap-3">
                 {legend}
                 {badge}
+                {value != null && <div className="text-xl font-semibold tabular-metrics">{value}</div>}
               </div>
             )}
           </div>
@@ -42,10 +42,9 @@ export default function ChartFrame({
       )}
       <CardContent>
         {loading ? (
-          <Skeleton className={cn('w-full', heightClass)} />
+          <Skeleton className={cn('w-full', heightClass)} role="status" aria-label="Loading chart" />
         ) : empty ? (
           <EmptyState
-            icon={BarChart3}
             title={emptyTitle}
             description={emptyDescription}
             className={cn('border-0 bg-transparent py-8', heightClass)}

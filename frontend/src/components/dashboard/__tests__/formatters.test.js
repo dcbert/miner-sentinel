@@ -3,11 +3,10 @@ import {
     formatAxisDifficulty,
     formatAxisHashrate,
     formatAxisPower,
-    formatAxisShares,
     formatHashrate,
     formatNumber,
     formatShares,
-} from '../formatters';
+} from '@/lib/formatters';
 
 describe('formatNumber', () => {
   it('returns a dash for null', () => {
@@ -100,24 +99,6 @@ describe('formatAxisHashrate', () => {
   it('formats exact P range', () => {
     const result = formatAxisHashrate(2000000)
     expect(result).toContain('P')
-  })
-})
-
-describe('formatAxisShares', () => {
-  it('returns "0" for zero', () => {
-    expect(formatAxisShares(0)).toBe('0')
-  })
-  it('formats small values as string', () => {
-    expect(formatAxisShares(500)).toBe('500')
-  })
-  it('formats K range', () => {
-    expect(formatAxisShares(1500)).toBe('1.5K')
-  })
-  it('formats M range', () => {
-    expect(formatAxisShares(1500000)).toBe('1.5M')
-  })
-  it('formats B range', () => {
-    expect(formatAxisShares(1500000000)).toBe('1.5B')
   })
 })
 

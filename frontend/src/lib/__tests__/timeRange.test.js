@@ -9,7 +9,9 @@ import {
   fromDatetimeLocalValue,
   getChartTimeAxisConfig,
   getPreset,
+  getTimeTicks,
   isTimeRangeRoute,
+  isWholeDay,
   loadStoredTimeRange,
   parseChartTime,
   resolveTimeRange,
@@ -31,17 +33,17 @@ describe('timeRange helpers', () => {
     vi.useRealTimers()
   })
 
-  it('defaults to 30d ending at now', () => {
+  it('defaults to 24h ending at now', () => {
     const now = new Date('2026-07-23T12:00:00.000Z')
     const range = resolveTimeRange(null, now)
-    expect(range.key).toBe('30d')
+    expect(range.key).toBe('24h')
     expect(range.key).toBe(DEFAULT_TIME_RANGE_KEY)
     expect(range.mode).toBe('preset')
-    expect(range.hours).toBe(24 * 30)
-    expect(range.days).toBe(30)
+    expect(range.hours).toBe(24)
+    expect(range.days).toBe(1)
     expect(range.to.getTime()).toBe(now.getTime())
-    expect(range.from.getTime()).toBe(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-    expect(range.label).toMatch(/30 days/i)
+    expect(range.from.getTime()).toBe(now.getTime() - 24 * 60 * 60 * 1000)
+    expect(range.label).toMatch(/24 hours/i)
   })
 
   it('resolves 7d preset', () => {
@@ -171,6 +173,34 @@ describe('timeRange helpers', () => {
     const cfg = chartTimeAxisFromRange({ hours: 6 })
     expect(cfg.bucket).toBe('minutes')
     expect(chartTimeAxisFromRange(null).bucket).toBe('hours') // default 24h
+  })
+
+  it('getTimeTicks gives round local times and respects the maximum', () => {
+    const from = new Date(2026, 11, 29, 16, 47).getTime()
+    const ticks = getTimeTicks(from, from + 24 * 3600000, 4)
+    expect(ticks.length).toBeLessThanOrEqual(4)
+    ticks.forEach((t) => expect([new Date(t).getMinutes(), new Date(t).getHours() % 12]).toEqual([0, 0]))
+
+    const days = getTimeTicks(from, from + 90 * 24 * 3600000, 4)
+    expect(days.length).toBeLessThanOrEqual(4)
+    days.forEach((t) => expect(new Date(t).getHours()).toBe(0))
+    expect(getTimeTicks(from, from, 4)).toEqual([])
+  })
+
+  it('shows clock times up to 48 h and dates above', () => {
+    const at = new Date(2026, 11, 27, 16, 0)
+    expect(getChartTimeAxisConfig(24).tick(at)).toBe(at.toLocaleString(undefined, { hour: 'numeric', minute: '2-digit' }))
+    expect(getChartTimeAxisConfig(24 * 7).tick(at)).toBe(at.toLocaleString(undefined, { month: 'short', day: 'numeric' }))
+  })
+
+  it('knows a value that stands for a whole day', () => {
+    expect(['2026-12-27', '2026-12-27T00:00:00+00:00', '2026-12-27T04:00:00+00:00'].map(isWholeDay))
+      .toEqual([true, true, false])
+  })
+
+  it('reads a bare date as local midnight', () => {
+    const d = parseChartTime('2026-12-27')
+    expect([d.getDate(), d.getHours()]).toEqual([27, 0])
   })
 
   it('getPreset falls back to default', () => {
