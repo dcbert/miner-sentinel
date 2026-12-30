@@ -28,7 +28,8 @@ services:
     restart: on-failure
     stop_grace_period: 1m
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       # Database configuration
       POSTGRES_HOST: miner-sentinel_db_1
@@ -47,6 +48,8 @@ services:
       DJANGO_SUPERUSER_EMAIL: "admin@umbrel.local"
       # API URL for frontend
       API_BASE_URL: "http://${DEVICE_DOMAIN_NAME}:3082"
+      # Full container names: all Umbrel apps share one network, so a short name can reach another app
+      DATA_SERVICE_URL: "http://miner-sentinel_data-service_1:5000"
     command: >
       sh -c "
         python manage.py migrate &&
@@ -63,14 +66,17 @@ services:
       - backend
     environment:
       VITE_API_URL: "http://${DEVICE_DOMAIN_NAME}:3082"
+      BACKEND_HOST: miner-sentinel_backend_1
 
   data-service:
     image: dcbert/minersentinel-data-service:latest@sha256:8bc10d67bda0dd7510195d41636e42a681ec2ca89b1c2f7f2d7a9f3e36fc7fff
     restart: on-failure
     stop_grace_period: 1m
     depends_on:
-      - db
-      - backend
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
     environment:
       # Database configuration
       POSTGRES_HOST: miner-sentinel_db_1
