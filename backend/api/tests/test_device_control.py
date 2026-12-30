@@ -220,6 +220,48 @@ class TestStratumCompare:
         assert row['matches_selected_pool_type'] is True
         assert 'ckpool' in (row['stratum_host'] or '')
 
+    @pytest.mark.parametrize('pool_type, pool_url, stratum, expected', [
+        ('ckpool', 'https://sololuck.io', 'stratum+tcp://stratum.sololuck.io:3333', True),
+        ('ckpool', 'https://sololuck.io', 'stratum+tcp://sololuck.io:3333', True),
+        ('ckpool', 'https://SoloLuck.io:8443/', 'stratum.sololuck.io', True),
+        ('ckpool', 'sololuck.io', 'stratum.sololuck.io:3333', True),
+        ('ckpool', 'http://192.168.1.50', 'stratum+tcp://192.168.1.50:3333', True),
+        ('ckpool', 'https://sololuck.io', 'stratum+tcp://notsololuck.io:3333', None),
+        ('ckpool', 'https://stats.example.com', 'stratum+tcp://mine.example.net:3333', None),
+        ('ckpool', 'https://sololuck.io', 'stratum+tcp://parasite.wtf:42069', False),
+        ('ckpool', 'https://sololuck.io', 'stratum+tcp://eusolo.ckpool.org:3333', True),
+        ('ckpool', 'https://eusolo.ckpool.org', 'stratum+tcp://solo.ckpool.org:3333', True),
+        ('ckpool', 'https://eusolo.ckpool.org', 'stratum+tcp://stratum.sololuck.io:3333', False),
+        ('ckpool', '', 'stratum+tcp://stratum.sololuck.io:3333', None),
+        ('ckpool', 'https://sololuck.io', '', None),
+        ('ckpool', 'http://[fd00::1]:80', 'stratum+tcp://[fd00::1]:3333', True),
+        ('ckpool', 'http://[fd00::1]:80', 'stratum+tcp://[fd00::2]:3333', None),
+        ('ckpool', 'http://u:p@192.168.1.50', 'stratum+tcp://192.168.1.50:3333', True),
+        ('ckpool', 'http://[broken', 'stratum+tcp://192.168.1.50:3333', None),
+        ('publicpool', 'http://192.168.1.100:3334', 'stratum+tcp://192.168.1.100:2018', True),
+        ('publicpool', 'http://localhost:3334', 'stratum+tcp://192.168.1.100:2018', None),
+        ('publicpool', 'https://web.public-pool.io', 'stratum+tcp://public-pool.io:21496', True),
+        ('parasite', 'https://parasite.space/api', 'stratum+tcp://parasite.wtf:42069', True),
+        ('btcpowlab', 'https://btcpowlab-pool.com/public/v1', 'stratum+tcp://other.example:3333', False),
+    ])
+    def test_match_uses_configured_pool_url(
+        self, auth_client, online_bitaxe, pool_type, pool_url, stratum, expected
+    ):
+        from api.models import DeviceSystemInfo
+
+        settings = CollectorSettings.get_settings()
+        settings.pool_type = pool_type
+        setattr(settings, f'{pool_type}_url', pool_url)
+        settings.save()
+        DeviceSystemInfo.objects.create(
+            device=online_bitaxe,
+            recorded_at=timezone.now(),
+            primary_pool_url=stratum,
+        )
+        resp = auth_client.get('/api/pool/stratum-compare/')
+        assert resp.status_code == 200
+        assert resp.data['devices'][0]['matches_selected_pool_type'] is expected
+
 
 class TestRetentionSettings:
     def test_retention_fields_roundtrip(self, auth_client):

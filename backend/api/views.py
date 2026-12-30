@@ -1,5 +1,6 @@
 import logging
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 import pandas as pd
 from django.contrib.auth import authenticate, login, logout
@@ -1186,6 +1187,7 @@ def stratum_pool_compare(request):
         'parasite': 'parasite_address',
     }.get(pool_type, 'ckpool_address')
     configured_address = getattr(settings, address_field, '') or ''
+    pool_url = getattr(settings, f'{pool_type}_url', '') or ''
 
     latest = PoolStats.objects.filter(pool_type=pool_type).order_by('-recorded_at').first()
     selected_pool = {
@@ -1210,7 +1212,7 @@ def stratum_pool_compare(request):
             'fallback_pool_user': sysinfo.fallback_pool_user if sysinfo else None,
             'using_fallback': sysinfo.using_fallback_pool if sysinfo else None,
             'stratum_host': _stratum_host(primary),
-            'matches_selected_pool_type': _stratum_hints_pool_type(primary, pool_type),
+            'matches_selected_pool_type': _stratum_matches_pool(primary, pool_type, pool_url),
         })
 
     return Response({
@@ -1219,26 +1221,44 @@ def stratum_pool_compare(request):
     })
 
 
+POOL_HOST_HINTS = {
+    'ckpool': ('ckpool', 'solo.ckpool', 'eusolo'),
+    'publicpool': ('public-pool', 'publicpool'),
+    'btcpowlab': ('btcpowlab',),
+    'parasite': ('parasite',),
+}
+
+
 def _stratum_host(url: str) -> str:
     if not url:
         return ''
-    raw = url.replace('stratum+tcp://', '').replace('stratum+ssl://', '').replace('stratum://', '')
-    return raw.split('/')[0].split(':')[0].lower()
+    try:
+        return urlsplit('//' + url.strip().split('://', 1)[-1]).hostname or ''
+    except ValueError:
+        return ''
 
 
-def _stratum_hints_pool_type(url: str, pool_type: str) -> bool | None:
-    """Best-effort host keyword match; None when unknown."""
+def _pool_type_from_host(host: str) -> str | None:
+    for pool_type, keys in POOL_HOST_HINTS.items():
+        if any(k in host for k in keys):
+            return pool_type
+    return None
+
+
+def _stratum_matches_pool(url: str, pool_type: str, pool_url: str) -> bool | None:
+    """Whether the stratum host belongs to the selected pool; None when it cannot be told."""
     host = _stratum_host(url)
     if not host:
         return None
-    hints = {
-        'ckpool': ('ckpool', 'solo.ckpool', 'eusolo'),
-        'publicpool': ('public-pool', 'publicpool'),
-        'btcpowlab': ('btcpowlab',),
-        'parasite': ('parasite',),
-    }
-    keys = hints.get(pool_type) or ()
-    return any(k in host for k in keys) if keys else None
+    pool_host = _stratum_host(pool_url)
+    if pool_host and (host == pool_host or host.endswith(f'.{pool_host}')):
+        return True
+    host_type = _pool_type_from_host(host)
+    if host_type:
+        return host_type == pool_type
+    # A self-hosted pool can serve its API and stratum on unrelated hosts,
+    # so a mismatch only means something for a well-known pool.
+    return False if _pool_type_from_host(pool_host) == pool_type else None
 
 
 @api_view(['GET'])
