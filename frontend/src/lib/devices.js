@@ -71,7 +71,7 @@ export function deviceStatusLabel(status) {
     online: 'Online',
     stale: 'Stale',
     offline: 'Offline',
-    inactive: 'Inactive',
+    inactive: 'Disabled',
     unknown: 'Unknown',
   }
   return map[status] || 'Unknown'
@@ -90,25 +90,55 @@ export function isDeviceOnline(device) {
   return getDeviceStatus(device) === 'online'
 }
 
-/** Temperature status bands for home ASICs (°C). */
-export function tempStatus(celsius) {
-  const t = Number(celsius)
-  if (!Number.isFinite(t)) return 'normal'
-  if (t > 70) return 'danger'
-  if (t > 60) return 'warning'
-  return 'normal'
+/** Compact duration for "Offline 3h": 5m, 3h, 2d. */
+export function formatDuration(ms) {
+  const min = Math.max(1, Math.floor(ms / 60000))
+  if (min < 60) return `${min}m`
+  const hours = Math.floor(min / 60)
+  if (hours < 48) return `${hours}h`
+  return `${Math.floor(hours / 24)}d`
 }
 
-export function tempStatusClass(celsius) {
-  const s = tempStatus(celsius)
-  if (s === 'danger') return 'text-status-critical-fg'
-  if (s === 'warning') return 'text-status-warning-fg'
-  return 'text-status-online-fg'
+/**
+ * Availability facts shared by every screen that shows a device.
+ * A disabled device is never offline: it is not polled, so it has no outage.
+ *
+ * @param {object|null|undefined} device
+ * @param {Date} [now]
+ * @returns {{
+ *   isOffline: boolean,
+ *   isDisabled: boolean,
+ *   since: Date|null,
+ *   duration: string|null,
+ *   label: string|null,
+ *   reason: string|null,
+ * }} `since` is the last successful poll; `label` is "Offline 3h" (or "Offline" when never seen)
+ */
+export function getDeviceAvailability(device, now = new Date()) {
+  const status = getDeviceStatus(device, now)
+  const isOffline = status === 'offline'
+  const isDisabled = status === 'inactive'
+  const seen = device?.last_seen_at ? new Date(device.last_seen_at) : null
+  const since = isOffline && seen && Number.isFinite(seen.getTime()) ? seen : null
+  const duration = since ? formatDuration(now.getTime() - since.getTime()) : null
+  return {
+    isOffline,
+    isDisabled,
+    since,
+    duration,
+    label: isOffline ? (duration ? `Offline ${duration}` : 'Offline') : null,
+    reason: isOffline ? String(device.error_message || '').trim() || null : null,
+  }
 }
 
 /** Path to device detail page. */
 export function deviceDetailPath(make, deviceId) {
-  return `/devices/${make}/${deviceId}`
+  return `/devices/${make}/${encodeURIComponent(deviceId)}`
+}
+
+/** API base of one device. */
+export function deviceApiPath(make, deviceId) {
+  return `/api/devices/${make}/${encodeURIComponent(deviceId)}`
 }
 
 /** Legacy path redirects still work; prefer unified path. */
@@ -143,10 +173,10 @@ export function isValidHost(value) {
 export function validateDeviceForm(form) {
   const errors = {}
   if (!String(form.device_name || '').trim()) {
-    errors.device_name = 'Enter a device name.'
+    errors.device_name = 'Enter a miner name.'
   }
   if (!String(form.device_id || '').trim()) {
-    errors.device_id = 'Enter a device ID (it is filled in from the name).'
+    errors.device_id = 'Enter a miner ID (it is filled in from the name).'
   }
   if (!String(form.ip_address || '').trim()) {
     errors.ip_address = 'Enter the IP address or hostname.'

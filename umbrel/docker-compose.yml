@@ -31,8 +31,8 @@ services:
       - db
     environment:
       # Database configuration
-      DB_HOST: miner-sentinel_postgres_1
-      DB_PORT: 5432
+      POSTGRES_HOST: miner-sentinel_db_1
+      POSTGRES_PORT: 5432
       POSTGRES_DB: minersentinel
       POSTGRES_USER: minersentinel
       POSTGRES_PASSWORD: minersentinel
@@ -40,19 +40,18 @@ services:
       DJANGO_SECRET_KEY: ${APP_SEED}
       DJANGO_DEBUG: "False"
       ALLOWED_HOSTS: "*"
-      CORS_ALLOWED_ORIGINS: "http://${DEVICE_DOMAIN_NAME}:3080,http://*.ts.net:3080"
-      CSRF_TRUSTED_ORIGINS: "http://${DEVICE_DOMAIN_NAME}:3080,http://*.ts.net:3080"
+      CORS_ALLOWED_ORIGINS: "http://${DEVICE_DOMAIN_NAME}:3082,http://*.ts.net:3082"
+      CSRF_TRUSTED_ORIGINS: "http://${DEVICE_DOMAIN_NAME}:3082,http://*.ts.net:3082"
       DJANGO_SUPERUSER_USERNAME: admin
       DJANGO_SUPERUSER_PASSWORD: $APP_PASSWORD
       DJANGO_SUPERUSER_EMAIL: "admin@umbrel.local"
       # API URL for frontend
-      API_BASE_URL: "http://${DEVICE_DOMAIN_NAME}:3080"
+      API_BASE_URL: "http://${DEVICE_DOMAIN_NAME}:3082"
     command: >
       sh -c "
         python manage.py migrate &&
         python manage.py collectstatic --noinput &&
-        (python manage.py createsuperuser --no-input ||
-        echo 'Superuser already exists or created — winning!') &&
+        (python manage.py createsuperuser --no-input || true) &&
         gunicorn minersentinel.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 120
       "
 
@@ -63,7 +62,7 @@ services:
     depends_on:
       - backend
     environment:
-      VITE_API_URL: "http://${DEVICE_DOMAIN_NAME}:3080"
+      VITE_API_URL: "http://${DEVICE_DOMAIN_NAME}:3082"
 
   data-service:
     image: dcbert/minersentinel-data-service:latest@sha256:44b05b406f48d254791ba91781ebe064cae620cc8af2c30b35aebb8f3abb71ce
@@ -74,7 +73,7 @@ services:
       - backend
     environment:
       # Database configuration
-      POSTGRES_HOST: miner-sentinel_postgres_1
+      POSTGRES_HOST: miner-sentinel_db_1
       POSTGRES_PORT: 5432
       POSTGRES_DB: minersentinel
       POSTGRES_USER: minersentinel

@@ -19,7 +19,7 @@ For every make: hashrate, shares, best difficulty, uptime, pool, temperature, po
 
 | Alert | Bitaxe | NMAxe | NerdNOS | Avalon |
 |---|---|---|---|---|
-| Device offline / back online | yes | yes | yes | yes |
+| Miner offline / back online | yes | yes | yes | yes |
 | Hashrate stagnation | yes | yes | yes | yes |
 | Auto-restart on stagnation | yes | yes | no | yes |
 | New best difficulty | yes | yes | yes | yes |
@@ -31,4 +31,4 @@ See [Alerts](../guide/alerts) for thresholds.
 
 ## Your miner is not listed, or values are missing
 
-[Capture the raw output](../troubleshooting#capture-the-raw-output-of-a-miner) and open an issue. New makes are added the way described in [Adding a miner make](../contributing/adding-a-miner).
+[Copy the diagnostics of the miner](../troubleshooting#capture-the-raw-output-of-a-miner) and open an issue. New makes are added the way described in [Adding a miner make](../contributing/adding-a-miner).

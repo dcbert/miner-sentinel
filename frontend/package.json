@@ -44,6 +44,7 @@
     "dev": "vite",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 100",
     "preview": "vite preview",
+    "release-notes": "node scripts/release-notes.mjs",
     "test": "NODE_ENV=development vitest",
     "test:run": "NODE_ENV=development vitest run",
     "test:coverage": "NODE_ENV=development vitest run --coverage",

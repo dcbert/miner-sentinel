@@ -28,6 +28,7 @@ from notifications.health_checks import run_device_health_checks
 from notifications.rules import NotificationRules
 from notifications.telegram_notifier import TelegramNotifier
 from retrying import retry
+from utils.device_errors import describe_device_error
 
 logger = logging.getLogger(__name__)
 
@@ -224,6 +225,9 @@ class AvalonCollector:
             logger.error(f"Error parsing cgminer response: {e}")
             return {}
 
+    # Replaced by the app, which knows the tuning runs
+    tuning_active = staticmethod(lambda device_id: False)
+
     def restart_device(self, device_ip, device_id, device_name, port=4028):
         """Restart an Avalon device via socket API."""
         try:
@@ -316,7 +320,7 @@ class AvalonCollector:
                             current_hashrate,
                             threshold,
                         )
-                    if restart_on:
+                    if restart_on and not self.tuning_active(device_id):
                         logger.info(f"Attempting automatic restart for device {device_id} due to hashrate stagnation")
                         self.restart_device(device_ip, device_id, device_name, port=port)
 
@@ -626,6 +630,7 @@ class AvalonCollector:
 
         details = {
             'hardware_version': version_info.get('HWTYPE') if version_info else None,
+            'lversion': version_info.get('LVERSION') if version_info else None,
             'memory_usage_percent': self._parse_memory_usage_from_stats(stats_info),
             'storage_usage_percent': 0.0,
             'target_frequency': frequency_mhz,
@@ -734,7 +739,7 @@ class AvalonCollector:
             )
 
         except Exception as e:
-            error_msg = str(e)
+            error_msg = describe_device_error(e, device_ip, api_port)
             logger.error(f"Error collecting data from device {device_id} ({device_ip}): {e}", exc_info=True)
             self.update_device_status(device_id, device_ip, False, error_msg)
 

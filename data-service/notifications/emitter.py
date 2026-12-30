@@ -6,6 +6,7 @@ and chat channels stay in sync.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Tuple
@@ -35,13 +36,23 @@ EVENT_TITLES = {
     'pool_down': 'Pool unavailable',
     'collector_down': 'Collector unhealthy',
     'expected_hashrate_drop': 'Hashrate drop',
+    'block_found': 'Block found',
+    'near_miss': 'Near miss',
 }
 
 # Celebrations / news — never stay as "open problems" (auto-acknowledged on create)
 HIGHLIGHT_EVENT_TYPES = frozenset({
     'best_difficulty',
     'device_online',
+    'near_miss',
 })
+
+# Column sizes of alert_events (backend/api/models.py, AlertEvent)
+EVENT_TYPE_MAX = 64
+DEVICE_MAKE_MAX = 32
+DEVICE_KEY_MAX = 64
+DEVICE_NAME_MAX = 100
+FINGERPRINT_MAX = 191
 
 
 def is_highlight_event(event_key: str, severity: str = '') -> bool:
@@ -58,6 +69,7 @@ def is_highlight_event(event_key: str, severity: str = '') -> bool:
         'pool_down',
         'collector_down',
         'expected_hashrate_drop',
+        'block_found',
     )
 
 
@@ -68,9 +80,11 @@ def fingerprint_for(
 ) -> str:
     make = (device_make or '').strip()
     key = (device_id or '').strip()
-    if make or key:
-        return f"{event_key}:{make}:{key}"[:191]
-    return event_key[:191]
+    fp = f"{event_key}:{make}:{key}" if make or key else event_key
+    if len(fp) <= FINGERPRINT_MAX:
+        return fp
+    digest = hashlib.sha256(fp.encode()).hexdigest()[:16]
+    return f"{fp[:FINGERPRINT_MAX - len(digest) - 1]}#{digest}"
 
 
 def _parse_hhmm(value: str) -> Optional[Tuple[int, int]]:
@@ -155,17 +169,21 @@ def resolve_open_alerts(
 ) -> int:
     """Mark open alerts with matching fingerprint as resolved."""
     fp = fingerprint_for(event_key, device_make, device_id)
+    match, params = "fingerprint = %s", [fp]
+    if not device_make and not device_id:
+        # Rows saved by older versions carry the error text after "::"
+        match, params = "(fingerprint = %s OR fingerprint LIKE %s)", [fp, f"{event_key}::%"]
     try:
         conn = psycopg2.connect(database_url)
         cursor = conn.cursor()
         cursor.execute(
-            """
+            f"""
             UPDATE alert_events
             SET resolved_at = %s
-            WHERE fingerprint = %s
+            WHERE {match}
               AND resolved_at IS NULL
             """,
-            (datetime.now(timezone.utc), fp),
+            (datetime.now(timezone.utc), *params),
         )
         count = cursor.rowcount
         conn.commit()
@@ -215,8 +233,9 @@ def emit_alert(
         sev = 'warn'
 
     # Prefer explicit ids; fall back to common notifier arg order (id, name, ...)
-    did = device_id or (str(args[0]) if args else '')
-    dname = device_name or (str(args[1]) if len(args) > 1 else did)
+    # Fleet alerts have no make: their args are error texts, not a device
+    did = device_id or (str(args[0]) if args and device_make else '')
+    dname = device_name or (str(args[1]) if len(args) > 1 and device_make else did)
     msg = message or _default_message(event_key, dname, args)
     fp = fingerprint_for(event_key, device_make, did)
     now = datetime.now(timezone.utc)
@@ -297,12 +316,12 @@ def emit_alert(
                 RETURNING id
                 """,
                 (
-                    event_key,
+                    event_key[:EVENT_TYPE_MAX],
                     sev,
                     device_pk,
-                    device_make or '',
-                    did or '',
-                    dname or '',
+                    (device_make or '')[:DEVICE_MAKE_MAX],
+                    (did or '')[:DEVICE_KEY_MAX],
+                    (dname or '')[:DEVICE_NAME_MAX],
                     msg,
                     Json(payload),
                     fp,

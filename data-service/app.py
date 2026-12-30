@@ -7,7 +7,7 @@ Settings are loaded from the database (collector_settings table).
 import logging
 import os
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import psycopg2
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -16,20 +16,29 @@ from collectors.avalon_collector import AvalonCollector
 from collectors.bitaxe_collector import BitAxeCollector
 from collectors.btcpowlab_collector import collect_btcpowlab_data
 from collectors.ckpool_collector import collect_ckpool_data
+from collectors.firmware_releases import refresh_firmware_releases
 from collectors.nerdnos_collector import NerdNOSCollector
 from collectors.nmaxe_collector import NMAxeCollector
 from collectors.parasite_collector import collect_parasite_data
 from collectors.publicpool_collector import collect_publicpool_data
 from decouple import config
+from diagnostics import device_diagnostics
 from flask import Flask, jsonify, request
+from notifications.block_detector import check_block_events
 from notifications.emitter import emit_alert, resolve_open_alerts
 from notifications.health_checks import check_pool_staleness
 from notifications.push_notifier import push_notifier_from_settings
+from notifications.weekly_summary import send_weekly_summary_if_due
+from polling import PollRunner, count_answered, database_now, poll_outcome, status_label
 from psycopg2.extras import RealDictCursor
 
 from control.capabilities import capabilities_for_make
+from control.connection_test import check_connection
 from control.dispatcher import execute_control
 from control.discovery import discover_lan
+from control.tune_service import Busy, NotFound, PgTuneStore, TuneManager
+from control.bitaxe import BitaxeControlAdapter
+from utils.device_errors import connection_error_sentence
 
 # Configure logging
 logging.basicConfig(
@@ -83,6 +92,7 @@ collector_settings = {
     'alert_repeat_minutes': 60,
     'metrics_retention_days': 90,
     'alert_retention_days': 0,
+    'firmware_check_enabled': True,
 }
 
 # Runtime collector health (honest status for Settings / Overview)
@@ -92,6 +102,8 @@ collection_health = {
     'last_error_at': None,
     'last_cycle_at': None,
     'last_cycle_ok': None,
+    'devices_total': None,
+    'devices_answered': None,
 }
 
 # Initialize collectors (will load devices from database)
@@ -102,6 +114,11 @@ nerdnos_collector = NerdNOSCollector(DATABASE_URL)
 
 # Scheduler
 scheduler = BackgroundScheduler()
+
+tune_manager = TuneManager(PgTuneStore(DATABASE_URL))
+# A restart in the middle of a tuning step would spoil it
+bitaxe_collector.tuning_active = lambda device_id: tune_manager.busy('bitaxe', device_id)
+avalon_collector.tuning_active = lambda device_id: tune_manager.busy('avalon', device_id)
 
 
 def _alert_preferences_from_settings(settings: dict) -> dict:
@@ -141,7 +158,8 @@ def load_settings_from_database():
                    notification_rules,
                    quiet_hours_enabled, quiet_hours_start, quiet_hours_end,
                    alert_repeat_minutes,
-                   metrics_retention_days, alert_retention_days
+                   metrics_retention_days, alert_retention_days,
+                   firmware_check_enabled
             FROM collector_settings
             WHERE id = 1
         """)
@@ -263,12 +281,14 @@ def poll_all_sources():
     logger.info("Starting data collection cycle")
     cycle_errors = []
     cycle_started = datetime.utcnow()
+    readings_since = datetime.now(timezone.utc)
 
     # Reload settings from database (in case they changed)
     load_settings_from_database()
 
     # Reload devices from database before each collection
     load_active_devices()
+    devices_since = database_now(DATABASE_URL)
 
     try:
         logger.info("Polling Bitaxe devices...")
@@ -383,6 +403,16 @@ def poll_all_sources():
     push = bitaxe_collector.push_notifier
     rules = bitaxe_collector.notification_rules
 
+    check_block_events(
+        database_url=DATABASE_URL,
+        since=readings_since,
+        telegram=tg,
+        discord=dc,
+        push=push,
+        rules=rules,
+        preferences=prefs,
+    )
+
     if pool_configured:
         check_pool_staleness(
             database_url=DATABASE_URL,
@@ -396,11 +426,16 @@ def poll_all_sources():
             error_message=pool_error,
         )
 
+    total, answered = count_answered(DATABASE_URL, devices_since)
+    collection_health['devices_total'] = total
+    collection_health['devices_answered'] = answered
+
     cycle_ok = len(cycle_errors) == 0
     collection_health['last_cycle_at'] = cycle_started.isoformat() + 'Z'
     collection_health['last_cycle_ok'] = cycle_ok
     if cycle_ok:
-        collection_health['last_success_at'] = datetime.utcnow().isoformat() + 'Z'
+        if not (total and answered == 0):
+            collection_health['last_success_at'] = datetime.utcnow().isoformat() + 'Z'
         collection_health['last_error'] = None
         resolve_open_alerts(DATABASE_URL, 'collector_down')
     else:
@@ -422,6 +457,15 @@ def poll_all_sources():
         )
 
     logger.info("Data collection cycle completed")
+    return {
+        'outcome': poll_outcome(total, answered, cycle_errors),
+        'devices_total': total,
+        'devices_answered': answered,
+        'error': collection_health['last_error'],
+    }
+
+
+poll_runner = PollRunner(poll_all_sources)
 
 
 def prune_old_data():
@@ -470,6 +514,26 @@ def prune_old_data():
         return deleted
 
 
+def check_firmware_releases():
+    """Refresh cached upstream firmware releases when the cache is older than 12 hours."""
+    load_settings_from_database()
+    if not collector_settings.get('firmware_check_enabled', True):
+        return
+    refresh_firmware_releases(DATABASE_URL)
+
+
+def send_weekly_summary():
+    load_settings_from_database()
+    send_weekly_summary_if_due(
+        DATABASE_URL,
+        rules=bitaxe_collector.notification_rules,
+        preferences=_alert_preferences_from_settings(collector_settings),
+        telegram=bitaxe_collector.telegram_notifier,
+        discord=bitaxe_collector.discord_notifier,
+        push=bitaxe_collector.push_notifier,
+    )
+
+
 def reschedule_jobs():
     """Reschedule jobs based on current settings from database."""
     global collector_settings
@@ -483,7 +547,7 @@ def reschedule_jobs():
 
     # Schedule periodic polling
     scheduler.add_job(
-        func=poll_all_sources,
+        func=poll_runner.run_scheduled,
         trigger=IntervalTrigger(minutes=polling_interval),
         id='poll_all_sources',
         name='Poll all data sources',
@@ -514,6 +578,26 @@ def reschedule_jobs():
         trigger=IntervalTrigger(hours=24),
         id='prune_retention',
         name='Prune old metrics and alerts',
+        replace_existing=True
+    )
+
+    # Hourly tick; the 12 hour cache age is enforced inside the refresh
+    scheduler.add_job(
+        func=check_firmware_releases,
+        trigger=IntervalTrigger(hours=1),
+        id='check_firmware',
+        name='Check upstream firmware releases',
+        next_run_time=datetime.now() + timedelta(seconds=60),
+        replace_existing=True
+    )
+
+    # Hourly tick; the once-a-week limit is stored in the database
+    scheduler.add_job(
+        func=send_weekly_summary,
+        trigger=IntervalTrigger(hours=1),
+        id='weekly_summary',
+        name='Send the weekly summary',
+        next_run_time=datetime.now() + timedelta(minutes=5),
         replace_existing=True
     )
 
@@ -551,14 +635,16 @@ def health_check():
 
 @app.route('/poll', methods=['POST'])
 def trigger_poll():
-    """Manually trigger a poll cycle."""
+    """Manually trigger a poll cycle in the background."""
     logger.info("Manual poll triggered via API")
-    poll_all_sources()
+    poll_id, already_running = poll_runner.request()
     return jsonify({
-        'status': 'success',
-        'message': 'Poll cycle completed',
+        'status': 'accepted',
+        'message': 'Poll cycle started',
+        'poll_id': poll_id,
+        'already_running': already_running,
         'timestamp': datetime.utcnow().isoformat()
-    })
+    }), 202
 
 
 @app.route('/status', methods=['GET'])
@@ -568,10 +654,18 @@ def status():
     poll_job = next((j for j in jobs if j.id == 'poll_all_sources'), None)
     next_run = poll_job.next_run_time if poll_job else None
 
-    healthy = collection_health.get('last_cycle_ok') is not False
-    status_label = 'healthy' if healthy else 'degraded'
-    if collection_health.get('last_success_at') is None and collection_health.get('last_cycle_at') is None:
-        status_label = 'starting'
+    poll_running, last_poll = poll_runner.snapshot()
+    progress = {
+        'status': status_label(
+            collection_health.get('last_cycle_ok'),
+            collection_health.get('devices_total'),
+            collection_health.get('devices_answered'),
+        ),
+        'devices_total': collection_health.get('devices_total'),
+        'devices_answered': collection_health.get('devices_answered'),
+        'poll_running': poll_running,
+        'last_poll': last_poll,
+    }
 
     # Get current device counts from database (prefer unified registry)
     try:
@@ -606,7 +700,7 @@ def status():
         conn.close()
 
         return jsonify({
-            'status': status_label,
+            **progress,
             'reachable': True,
             'polling_interval_minutes': collector_settings.get('polling_interval_minutes', 2),
             'device_check_interval_minutes': collector_settings.get('device_check_interval_minutes', 5),
@@ -630,7 +724,7 @@ def status():
     except Exception as e:
         logger.error(f"Error getting status: {e}", exc_info=True)
         return jsonify({
-            'status': status_label,
+            **progress,
             'reachable': True,
             'polling_interval_minutes': collector_settings.get('polling_interval_minutes', 2),
             'next_run': next_run.isoformat() if next_run else None,
@@ -717,6 +811,9 @@ def control_device():
         return jsonify({'ok': False, 'error': 'Device is inactive'}), 400
 
     try:
+        refusal = tune_manager.refusal(make, device_id, action)
+        if refusal:
+            return jsonify({'ok': False, 'error': refusal}), 409
         result = execute_control(
             make=make,
             ip_address=device['ip_address'],
@@ -724,6 +821,7 @@ def control_device():
             action=action,
             params=params,
         )
+        tune_manager.manual_change(make, device_id, action)
         result['device_id'] = device_id
         result['device_name'] = device.get('name')
         result['ok'] = True
@@ -739,7 +837,133 @@ def control_device():
             'Control failed make=%s device=%s action=%s: %s',
             make, device_id, action, e, exc_info=True,
         )
-        return jsonify({'ok': False, 'error': str(e), 'action': action}), 502
+        message = connection_error_sentence(e, device['ip_address'], device.get('port')) or str(e)
+        return jsonify({'ok': False, 'error': message, 'action': action}), 502
+
+
+@app.route('/control/limits', methods=['GET'])
+def control_limits():
+    """Frequency and voltage limits the device reports (AxeOS /api/system/asic)."""
+    make = (request.args.get('make') or '').strip().lower()
+    device_id = (request.args.get('device_id') or '').strip()
+    if make not in ('bitaxe', 'nmaxe'):
+        return jsonify({'ok': False, 'error': f'No limits for make "{make}"'}), 400
+    device, err = _active_device(make, device_id)
+    if err:
+        return err
+    try:
+        limits = BitaxeControlAdapter(device['ip_address'], device.get('port')).get_limits()
+    except Exception as e:
+        logger.warning('Limits read failed make=%s device=%s: %s', make, device_id, e)
+        message = connection_error_sentence(e, device['ip_address'], device.get('port')) or str(e)
+        return jsonify({'ok': False, 'error': f'Could not read the device limits: {message}'}), 502
+    return jsonify({'ok': True, 'limits': limits})
+
+
+def _active_device(make: str, device_id: str):
+    if not make or not device_id:
+        return None, (jsonify({'ok': False, 'error': 'make and device_id are required'}), 400)
+    try:
+        device = _lookup_device(make, device_id)
+    except Exception as e:
+        logger.error('Device lookup failed: %s', e, exc_info=True)
+        return None, (jsonify({'ok': False, 'error': 'Device lookup failed'}), 500)
+    if not device:
+        return None, (jsonify({'ok': False, 'error': 'Device not found'}), 404)
+    if not device.get('is_active'):
+        return None, (jsonify({'ok': False, 'error': 'Device is inactive'}), 400)
+    return device, None
+
+
+@app.route('/diagnostics', methods=['GET'])
+def diagnostics():
+    make = (request.args.get('make') or '').strip().lower()
+    device_id = (request.args.get('device_id') or '').strip()
+    try:
+        device = _lookup_device(make, device_id)
+        if not device:
+            return jsonify({'ok': False, 'error': 'Device not found'}), 404
+        text = device_diagnostics(
+            DATABASE_URL, device, collection_health, collector_settings, request.args.get('app_version'),
+        )
+    except Exception as e:
+        logger.error('Diagnostics failed make=%s device=%s: %s', make, device_id, e, exc_info=True)
+        return jsonify({'ok': False, 'error': 'Could not build the diagnostics'}), 500
+    return jsonify({'ok': True, 'text': text})
+
+
+def _tune_args():
+    body = request.get_json(silent=True) or {}
+    src = body if body else request.args
+    return (src.get('make') or '').strip().lower(), (src.get('device_id') or '').strip(), body
+
+
+@app.route('/tune/start', methods=['POST'])
+def tune_start():
+    make, device_id, body = _tune_args()
+    device, err = _active_device(make, device_id)
+    if err:
+        return err
+    try:
+        out = tune_manager.start(
+            device, body.get('goal'),
+            body.get('limits') if isinstance(body.get('limits'), dict) else None,
+            body.get('timing') if isinstance(body.get('timing'), dict) else None,
+        )
+    except Busy as e:
+        return jsonify({'ok': False, 'error': str(e)}), 409
+    except ValueError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
+    except Exception as e:
+        logger.error('Tune start failed make=%s device=%s: %s', make, device_id, e, exc_info=True)
+        message = connection_error_sentence(e) or str(e)
+        return jsonify({'ok': False, 'error': f'Could not start auto-tune: {message}'}), 502
+    return jsonify({'ok': True, **out})
+
+
+@app.route('/tune/status', methods=['GET'])
+def tune_status():
+    make, device_id, _ = _tune_args()
+    if not make or not device_id:
+        return jsonify({'ok': False, 'error': 'make and device_id are required'}), 400
+    try:
+        return jsonify({'ok': True, 'run': tune_manager.status(make, device_id)})
+    except Exception as e:
+        logger.error('Tune status failed: %s', e, exc_info=True)
+        return jsonify({'ok': False, 'error': 'Could not read the auto-tune state'}), 500
+
+
+@app.route('/tune/cancel', methods=['POST'])
+def tune_cancel():
+    make, device_id, _ = _tune_args()
+    try:
+        return jsonify({'ok': True, **tune_manager.cancel(make, device_id)})
+    except NotFound as e:
+        return jsonify({'ok': False, 'error': str(e)}), 404
+
+
+@app.route('/tune/revert', methods=['POST'])
+def tune_revert():
+    make, device_id, _ = _tune_args()
+    device, err = _active_device(make, device_id)
+    if err:
+        return err
+    try:
+        return jsonify({'ok': True, **tune_manager.revert(device)})
+    except NotFound as e:
+        return jsonify({'ok': False, 'error': str(e)}), 404
+    except Busy as e:
+        return jsonify({'ok': False, 'error': str(e)}), 409
+    except Exception as e:
+        logger.error('Tune revert failed: %s', e, exc_info=True)
+        return jsonify({'ok': False, 'error': connection_error_sentence(e) or str(e)}), 502
+
+
+@app.route('/test-connection', methods=['POST'])
+def test_connection():
+    """Body: { make, ip_address, port? }"""
+    payload, code = check_connection(request.get_json(silent=True) or {})
+    return jsonify(payload), code
 
 
 @app.route('/discover', methods=['POST'])
@@ -822,9 +1046,12 @@ if __name__ == '__main__':
         f"nerdnos={len(devices_by_make.get('nerdnos', []))}"
     )
 
+    # A run cut short by a restart must put the miner's settings back first
+    tune_manager.recover_in_background()
+
     # Run initial poll
     logger.info("Running initial data collection...")
-    poll_all_sources()
+    poll_runner.request()
 
     # Schedule jobs using settings from database
     reschedule_jobs()

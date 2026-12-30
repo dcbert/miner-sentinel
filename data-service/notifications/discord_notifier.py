@@ -166,6 +166,21 @@ class DiscordNotifier:
         }
         return self.send_embed(embed)
 
+    def send_block_found_alert(self, device_id: str, device_name: str, detail: str):
+        return self._send_block_embed("🏆 Block found", detail)
+
+    def send_near_miss_alert(self, device_id: str, device_name: str, detail: str):
+        return self._send_block_embed("🎯 Near miss", detail)
+
+    def _send_block_embed(self, title: str, detail: str):
+        return self.send_embed({
+            "title": title,
+            "description": detail,
+            "color": self.COLOR_ACHIEVEMENT,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "footer": {"text": "MinerSentinel"},
+        })
+
     def send_device_offline_alert(self, device_id: str, device_name: str, last_seen: str, error_message: str = ""):
         """Send device offline alert as Discord embed."""
         fields = [

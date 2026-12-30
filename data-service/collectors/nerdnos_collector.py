@@ -43,6 +43,7 @@ from notifications.health_checks import run_device_health_checks
 from notifications.rules import NotificationRules
 from notifications.telegram_notifier import TelegramNotifier
 from retrying import retry
+from utils.device_errors import describe_device_error
 
 logger = logging.getLogger(__name__)
 
@@ -397,7 +398,7 @@ class NerdNOSCollector:
             )
         except Exception as e:
             logger.error(f"Error collecting NerdNOS data from {device_id} ({device_ip}): {e}", exc_info=True)
-            self.update_device_status(device_id, device_ip, False, str(e))
+            self.update_device_status(device_id, device_ip, False, describe_device_error(e, device_ip, 80))
 
     def collect_all_devices(self):
         if not self.devices:

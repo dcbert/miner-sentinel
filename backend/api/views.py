@@ -1,6 +1,5 @@
 import logging
 from datetime import timedelta
-from urllib.parse import urlsplit
 
 import pandas as pd
 from django.contrib.auth import authenticate, login, logout
@@ -8,10 +7,14 @@ from django.db.models import Avg, Count, Max, Min, Q, Sum
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action, api_view, parser_classes, permission_classes
+from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from .firmware import build_firmware_status
+from .first_poll import request_first_poll
+from .metrics import device_best_share
 from .models import (
     AlertEvent,
     CollectorSettings,
@@ -21,6 +24,9 @@ from .models import (
     DeviceSystemInfo,
     PoolStats,
 )
+from .permissions import AdminWrites, IsAdminRole
+from .pool_hosts import stratum_host, stratum_matches_pool
+from .network_data import live_network_data
 from .serializers import (
     AlertEventSerializer,
     CollectorSettingsSerializer,
@@ -34,10 +40,15 @@ from .unified_serializers import (
     UnifiedSystemSerializer,
 )
 from .analytics_unified import detailed_analytics, overview_analytics
+from .accounts import user_payload, visible_events
+from .user_views import rename_self, wait_response
+from .chart_buckets import bucket_hours, device_trend, pool_trend
 from .time_window import MAX_DAYS as _MAX_DAYS
 from .time_window import MAX_HOURS as _MAX_HOURS
+from .time_window import parse_datetime_param
 from .time_window import parse_int_param as _parse_int_param
 from .time_window import parse_time_window
+from .text import is_clean
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +57,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
     """Unified device registry CRUD (sole device store after Release C)."""
     queryset = Device.objects.all().order_by('make', 'name')
     serializer_class = DeviceSerializer
+    permission_classes = [AdminWrites]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -62,6 +74,10 @@ class DeviceViewSet(viewsets.ModelViewSet):
             return DeviceWriteSerializer
         return DeviceSerializer
 
+    def perform_create(self, serializer):
+        if serializer.save().is_active:
+            request_first_poll()
+
     @action(detail=True, methods=['get'], url_path='details')
     def details(self, request, pk=None):
         """Full device detail payload (mining, hardware, system, trends for selected window)."""
@@ -71,23 +87,34 @@ class DeviceViewSet(viewsets.ModelViewSet):
         latest_system = DeviceSystemInfo.objects.filter(device=device).first()
         window = parse_time_window(request.query_params)
         time_filter = window.as_filter()
-        hashrate_trend = list(
-            DeviceMiningStats.objects.filter(device=device, **time_filter)
-            .values('recorded_at', 'hashrate_ghs', 'shares_accepted', 'shares_rejected')
-            .order_by('recorded_at')
-        )
-        temp_trend = list(
-            DeviceHardwareStats.objects.filter(device=device, **time_filter)
-            .values('recorded_at', 'temperature_c', 'power_watts', 'fan_speed_rpm')
-            .order_by('recorded_at')
-        )
+        mining = DeviceMiningStats.objects.filter(device=device, **time_filter)
+        hardware = DeviceHardwareStats.objects.filter(device=device, **time_filter)
+        size = bucket_hours(window.hours)
+        if size:
+            hashrate_trend = device_trend(
+                mining, size, ranged=('hashrate_ghs',), counters=('shares_accepted', 'shares_rejected'),
+            )
+            temp_trend = device_trend(
+                hardware, size, ranged=('temperature_c', 'power_watts'), averaged=('fan_speed_rpm',),
+            )
+        else:
+            hashrate_trend = list(
+                mining.values('recorded_at', 'hashrate_ghs', 'shares_accepted', 'shares_rejected')
+                .order_by('recorded_at')
+            )
+            temp_trend = list(
+                hardware.values('recorded_at', 'temperature_c', 'power_watts', 'fan_speed_rpm')
+                .order_by('recorded_at')
+            )
 
         return Response({
+            'bucket_hours': size,
             'device': DeviceSerializer(device).data,
             'make': device.make,
             'latest_mining': UnifiedMiningSerializer(latest_mining).data if latest_mining else None,
             'latest_hardware': UnifiedHardwareSerializer(latest_hardware).data if latest_hardware else None,
             'latest_system': UnifiedSystemSerializer(latest_system).data if latest_system else None,
+            'best_share': device_best_share(DeviceMiningStats.objects.filter(device=device)),
             # Keep stable key names for frontend detail charts
             'hashrate_trend_24h': hashrate_trend,
             'temperature_trend_24h': temp_trend,
@@ -234,6 +261,9 @@ class PoolStatsViewSet(viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(pool_address=pool_address)
         if pool_type:
             queryset = queryset.filter(pool_type=pool_type)
+        size = bucket_hours(window.hours)
+        if size:
+            return Response(pool_trend(queryset, size))
         stats = queryset.values(
             'recorded_at', 'hashrate_1m_display', 'hashrate_5m_display',
             'hashrate_1h_display', 'hashrate_1d_display',
@@ -290,7 +320,8 @@ class PoolStatsViewSet(viewsets.ReadOnlyModelViewSet):
         first_record = queryset.order_by('recorded_at').first()
         latest_record = queryset.order_by('-recorded_at').first()
         if first_record and latest_record and first_record.shares is not None and latest_record.shares is not None:
-            stats['total_shares'] = latest_record.shares - first_record.shares
+            # The pool can reset its counter, which must not read as a negative increase
+            stats['total_shares'] = max(0, latest_record.shares - first_record.shares)
         else:
             stats['total_shares'] = 0
         return Response(stats)
@@ -298,16 +329,24 @@ class PoolStatsViewSet(viewsets.ReadOnlyModelViewSet):
 
 # Authentication Views
 @api_view(['POST'])
+@parser_classes([JSONParser])
 @permission_classes([AllowAny])
 def login_view(request):
     """
     Authenticate user and create session.
     Expects: {"username": "...", "password": "..."}
     """
-    username = request.data.get('username')
-    password = request.data.get('password')
+    # Login has no CSRF token, so another web site must not be able to send it
+    if request.headers.get('Sec-Fetch-Site') == 'cross-site':
+        return Response(
+            {'error': 'Open MinerSentinel at its own address and log in there.'},
+            status=status.HTTP_403_FORBIDDEN
+        )
+    data = request.data if isinstance(request.data, dict) else {}
+    username = data.get('username')
+    password = data.get('password')
 
-    if not username or not password:
+    if not is_clean(username) or not is_clean(password) or not username or not password:
         return Response(
             {'error': 'Username and password required'},
             status=status.HTTP_400_BAD_REQUEST
@@ -317,14 +356,9 @@ def login_view(request):
 
     if user is not None:
         login(request, user)
-        return Response({
-            'success': True,
-            'user': {
-                'id': user.id,
-                'username': user.username,
-                'email': user.email,
-            }
-        })
+        return Response({'success': True, 'user': user_payload(user)})
+    elif getattr(request, 'login_retry_after', None):
+        return wait_response(request.login_retry_after)
     else:
         return Response(
             {'error': 'Invalid credentials'},
@@ -339,19 +373,17 @@ def logout_view(request):
     return Response({'success': True})
 
 
-@api_view(['GET'])
+@api_view(['GET', 'PATCH'])
 @permission_classes([AllowAny])
 def current_user_view(request):
-    """Get current authenticated user info."""
+    """Get current authenticated user info; PATCH changes the own username."""
+    if request.method == 'PATCH':
+        if not request.user.is_authenticated:
+            return Response({'detail': 'Authentication credentials were not provided.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        return rename_self(request)
     if request.user.is_authenticated:
-        return Response({
-            'authenticated': True,
-            'user': {
-                'id': request.user.id,
-                'username': request.user.username,
-                'email': request.user.email,
-            }
-        })
+        return Response({'authenticated': True, 'user': user_payload(request.user)})
     else:
         return Response({'authenticated': False})
 
@@ -368,9 +400,16 @@ def csrf_token_view(request):
     return Response({'csrfToken': csrf_token})
 
 
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def firmware_status_view(request):
+    """Installed vs latest upstream firmware for every active device."""
+    return Response(build_firmware_status())
+
+
 # Data Collector Settings Views
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdminRole])
 def collector_settings_view(request):
     """
     GET: Get current data collector settings from database.
@@ -438,6 +477,7 @@ def refresh_network_data(request):
         network_hashrate = None
         network_difficulty = None
         errors = []
+        fetched = []
 
         # Fetch BTC price from CoinGecko (free, no API key required)
         try:
@@ -450,7 +490,10 @@ def refresh_network_data(request):
                 btc_price = price_data.get('bitcoin', {}).get('usd')
                 if btc_price:
                     settings.cached_btc_price = btc_price
+                    fetched.append('cached_btc_price')
                     logger.info(f"Updated BTC price: ${btc_price}")
+            else:
+                errors.append(f"Failed to fetch BTC price: HTTP {price_response.status_code}")
         except Exception as e:
             errors.append(f"Failed to fetch BTC price: {str(e)}")
             logger.warning(f"Failed to fetch BTC price: {e}")
@@ -467,28 +510,30 @@ def refresh_network_data(request):
                 if hashrate_data.get('currentHashrate'):
                     network_hashrate = hashrate_data['currentHashrate'] / 1e18  # Convert to EH/s
                     settings.cached_network_hashrate = network_hashrate
+                    fetched.append('cached_network_hashrate')
                     logger.info(f"Updated network hashrate: {network_hashrate:.2f} EH/s")
                 if hashrate_data.get('currentDifficulty'):
                     network_difficulty = hashrate_data['currentDifficulty']
                     settings.cached_network_difficulty = network_difficulty
+                    fetched.append('cached_network_difficulty')
                     logger.info(f"Updated network difficulty: {network_difficulty}")
+            else:
+                errors.append(f"Failed to fetch network hashrate: HTTP {hashrate_response.status_code}")
         except Exception as e:
             errors.append(f"Failed to fetch network hashrate: {str(e)}")
             logger.warning(f"Failed to fetch network hashrate: {e}")
 
-        # Update timestamp
-        settings.network_data_updated_at = tz.now()
-        settings.save()
+        if btc_price and network_hashrate:
+            settings.network_data_updated_at = tz.now()
+            fetched.append('network_data_updated_at')
+        # A full save would undo what changed during the fetches
+        if fetched:
+            settings.save(update_fields=[*fetched, 'updated_at'])
 
         return Response({
             'success': True,
             'message': 'Network data refreshed',
-            'data': {
-                'btc_price': float(settings.cached_btc_price),
-                'network_hashrate_ehs': float(settings.cached_network_hashrate),
-                'network_difficulty': float(settings.cached_network_difficulty),
-                'updated_at': settings.network_data_updated_at.isoformat() if settings.network_data_updated_at else None,
-            },
+            'data': live_network_data(settings),
             'errors': errors if errors else None,
         })
 
@@ -509,12 +554,7 @@ def get_network_data(request):
     try:
         settings = CollectorSettings.get_settings()
 
-        return Response({
-            'btc_price': float(settings.cached_btc_price),
-            'network_hashrate_ehs': float(settings.cached_network_hashrate),
-            'network_difficulty': float(settings.cached_network_difficulty),
-            'updated_at': settings.network_data_updated_at.isoformat() if settings.network_data_updated_at else None,
-        })
+        return Response(live_network_data(settings))
 
     except Exception as e:
         logger.error(f"Error getting network data: {e}")
@@ -527,7 +567,7 @@ def get_network_data(request):
 @permission_classes([IsAuthenticated])
 def trigger_collector_poll(request):
     """
-    Trigger a manual data collection poll.
+    Start a manual data collection poll; follow it on the collector status endpoint.
     """
     import os
 
@@ -536,13 +576,15 @@ def trigger_collector_poll(request):
     data_service_url = os.environ.get('DATA_SERVICE_URL', 'http://data-service:5000')
 
     try:
-        response = requests.post(f'{data_service_url}/poll', timeout=60)
+        response = requests.post(f'{data_service_url}/poll', timeout=10)
         if response.ok:
+            data = response.json()
             return Response({
                 'success': True,
-                'message': 'Poll cycle triggered successfully',
-                'result': response.json()
-            })
+                'message': 'Poll cycle started',
+                'poll_id': data.get('poll_id'),
+                'already_running': data.get('already_running', False),
+            }, status=status.HTTP_202_ACCEPTED)
         return Response(
             {'error': 'Failed to trigger poll'},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
@@ -556,7 +598,7 @@ def trigger_collector_poll(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AdminWrites])
 def test_telegram_notification(request):
     """Send a test Telegram message using stored credentials."""
     import requests as http_requests
@@ -618,7 +660,7 @@ def test_telegram_notification(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AdminWrites])
 def test_discord_notification(request):
     """Send a test Discord webhook embed using stored credentials."""
     import requests as http_requests
@@ -676,7 +718,7 @@ def test_discord_notification(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AdminWrites])
 def test_push_notification(request):
     """Send a test message via ntfy / Gotify / generic webhook using stored settings."""
     import requests as http_requests
@@ -801,11 +843,11 @@ def test_push_notification(request):
 CONTROL_CAPABILITIES = {
     'bitaxe': {
         'reboot': True, 'fan': True, 'frequency': True, 'voltage': True,
-        'pause': True, 'resume': True, 'set_pool': True, 'workmode': False,
+        'pause': True, 'resume': True, 'set_pool': True, 'workmode': False, 'autotune': True,
     },
     'avalon': {
         'reboot': True, 'fan': True, 'frequency': False, 'voltage': False,
-        'pause': False, 'resume': False, 'set_pool': False, 'workmode': True,
+        'pause': False, 'resume': False, 'set_pool': False, 'workmode': True, 'autotune': True,
     },
     'nmaxe': {
         'reboot': True, 'fan': True, 'frequency': True, 'voltage': True,
@@ -855,6 +897,10 @@ def _log_control_event(device, action, success, result=None, error=None, user=No
     try:
         make = getattr(device, 'make', '') or ''
         key = getattr(device, 'device_id', '') or ''
+        # Only the newest result of a command is open
+        AlertEvent.objects.filter(
+            event_type=event_type, device=device, severity=AlertEvent.SEVERITY_WARN, resolved_at__isnull=True,
+        ).update(resolved_at=timezone.now())
         AlertEvent.objects.create(
             event_type=event_type,
             severity=severity,
@@ -883,7 +929,7 @@ def device_capabilities(request, make, device_id):
     caps = dict(CONTROL_CAPABILITIES.get(device.make, {}))
     if not caps:
         caps = {k: False for k in (
-            'reboot', 'fan', 'frequency', 'voltage', 'pause', 'resume', 'set_pool', 'workmode',
+            'reboot', 'fan', 'frequency', 'voltage', 'pause', 'resume', 'set_pool', 'workmode', 'autotune',
         )}
 
     from .lib.devices_status import is_device_online_server
@@ -899,7 +945,7 @@ def device_capabilities(request, make, device_id):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([AdminWrites])
 def device_control(request, make, device_id):
     """
     POST /api/devices/{make}/{device_id}/control/
@@ -973,8 +1019,137 @@ def device_control(request, make, device_id):
     return Response(data, status=status_code)
 
 
-@api_view(['POST'])
+def _proxy_data_service(method, path, *, json=None, params=None, timeout=30):
+    import requests
+
+    try:
+        resp = requests.request(method, f'{_data_service_url()}{path}', json=json, params=params, timeout=timeout)
+    except requests.exceptions.RequestException as e:
+        logger.error('Data-service proxy failed: %s', e)
+        return Response({'error': 'Data collector service unavailable'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    try:
+        data = resp.json()
+    except Exception:  # noqa: BLE001
+        data = {'ok': False, 'error': resp.text[:300]}
+    return Response(data, status=resp.status_code)
+
+
+def _tune_device(make, device_id, *, need_online=False):
+    try:
+        device = Device.objects.get(make=make, device_id=device_id)
+    except Device.DoesNotExist:
+        return None, Response({'detail': 'Device not found'}, status=status.HTTP_404_NOT_FOUND)
+    if not CONTROL_CAPABILITIES.get(device.make, {}).get('autotune'):
+        return None, Response(
+            {'error': f'Auto-tune is not supported for {device.make}'}, status=status.HTTP_400_BAD_REQUEST,
+        )
+    if need_online:
+        from .lib.devices_status import is_device_online_server
+        if not is_device_online_server(device):
+            return None, Response(
+                {'error': 'Device appears offline — controls are disabled'}, status=status.HTTP_409_CONFLICT,
+            )
+    return device, None
+
+
+@api_view(['GET'])
 @permission_classes([IsAuthenticated])
+def device_limits(request, make, device_id):
+    """GET /api/devices/{make}/{device_id}/limits/ — frequency and voltage limits of the device."""
+    try:
+        device = Device.objects.get(make=make, device_id=device_id)
+    except Device.DoesNotExist:
+        return Response({'detail': 'Device not found'}, status=status.HTTP_404_NOT_FOUND)
+    if not CONTROL_CAPABILITIES.get(device.make, {}).get('frequency'):
+        return Response({'error': f'No limits for {device.make}'}, status=status.HTTP_400_BAD_REQUEST)
+    return _proxy_data_service(
+        'GET', '/control/limits', params={'make': device.make, 'device_id': device.device_id},
+    )
+
+
+def _tune_event(device, event_type, message, user, payload=None):
+    try:
+        AlertEvent.objects.create(
+            event_type=event_type,
+            severity=AlertEvent.SEVERITY_INFO,
+            device=device,
+            device_make=device.make,
+            device_key=device.device_id,
+            device_name=device.name or '',
+            message=message,
+            payload={**(payload or {}), 'user': getattr(user, 'username', None)},
+            fingerprint=f'{event_type}:{device.make}:{device.device_id}'[:191],
+            acknowledged_at=timezone.now(),
+        )
+    except Exception as e:  # noqa: BLE001
+        logger.warning('Could not persist tune AlertEvent: %s', e)
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([AdminWrites])
+def device_tune(request, make, device_id):
+    """
+    GET  /api/devices/{make}/{device_id}/tune/  latest auto-tune run (or null)
+    POST /api/devices/{make}/{device_id}/tune/  start: { goal, limits?, settle_s?, sample_s? }
+    """
+    device, err = _tune_device(make, device_id, need_online=request.method == 'POST')
+    if err:
+        return err
+    if request.method == 'GET':
+        return _proxy_data_service(
+            'GET', '/tune/status', params={'make': device.make, 'device_id': device.device_id},
+        )
+
+    body = request.data or {}
+    limits = body.get('limits') if isinstance(body.get('limits'), dict) else {}
+    timing = {}
+    for key in ('settle_s', 'sample_s'):
+        if body.get(key) not in (None, ''):
+            try:
+                value = float(body[key])
+            except (TypeError, ValueError):
+                return Response({'error': f'{key} must be a number'}, status=status.HTTP_400_BAD_REQUEST)
+            if not 30 <= value <= 3600:
+                return Response({'error': f'{key} must be between 30 and 3600'}, status=status.HTTP_400_BAD_REQUEST)
+            timing[key] = value
+    resp = _proxy_data_service('POST', '/tune/start', json={
+        'make': device.make,
+        'device_id': device.device_id,
+        'goal': body.get('goal'),
+        'limits': limits,
+        'timing': timing,
+    }, timeout=60)
+    if resp.status_code < 400:
+        _tune_event(device, 'tune_requested', f'Auto-tune requested on {device.name} ({body.get("goal")})', request.user,
+                    {'goal': body.get('goal'), 'limits': limits})
+    return resp
+
+
+@api_view(['POST'])
+@permission_classes([AdminWrites])
+def device_tune_cancel(request, make, device_id):
+    device, err = _tune_device(make, device_id)
+    if err:
+        return err
+    resp = _proxy_data_service('POST', '/tune/cancel', json={'make': device.make, 'device_id': device.device_id})
+    if resp.status_code < 400:
+        _tune_event(device, 'tune_cancel_requested', f'Auto-tune cancel requested on {device.name}', request.user)
+    return resp
+
+
+@api_view(['POST'])
+@permission_classes([AdminWrites])
+def device_tune_revert(request, make, device_id):
+    device, err = _tune_device(make, device_id, need_online=True)
+    if err:
+        return err
+    return _proxy_data_service(
+        'POST', '/tune/revert', json={'make': device.make, 'device_id': device.device_id}, timeout=300,
+    )
+
+
+@api_view(['POST'])
+@permission_classes([AdminWrites])
 def discover_devices_view(request):
     """Proxy LAN discovery to data-service."""
     import requests
@@ -1033,12 +1208,12 @@ def advisor_view(request):
         offline = bool(device.error_message) or age is None or (age is not None and age > 600)
         # Controls refuse offline devices, so only point the user at power and network
         if offline:
-            reason = (device.error_message or 'No recent successful poll').rstrip('. ')
             suggestions.append({
                 'priority': 10 if age is None or age > 3600 else 20,
                 'kind': 'device_offline',
                 'title': f'{device.name} appears offline',
-                'detail': f'{reason}. Check its power and network connection.',
+                'detail': device.error_message
+                or 'No recent successful poll. Check its power and network connection.',
                 'device': {'make': device.make, 'device_id': device.device_id, 'name': device.name},
                 'actions': [],
             })
@@ -1073,10 +1248,10 @@ def advisor_view(request):
             'priority': 50,
             'kind': 'alerts_not_configured',
             'title': 'Alerts not configured',
-            'detail': 'Enable a notification channel in Settings → Notifications',
+            'detail': 'Enable a notification channel in Settings → Alerts',
             'device': None,
             'actions': [],
-            'href': '/settings?tab=notifications',
+            'href': '/settings?tab=alerts',
         })
 
     suggestions.sort(key=lambda s: s['priority'])
@@ -1110,7 +1285,7 @@ def export_inventory_csv(request):
     if include_alerts:
         writer.writerow([])
         writer.writerow(['event_type', 'severity', 'device_make', 'device_id', 'message', 'created_at', 'acknowledged_at'])
-        for ev in AlertEvent.objects.select_related('device').order_by('-created_at')[:5000]:
+        for ev in visible_events(request.user).select_related('device').order_by('-created_at')[:5000]:
             writer.writerow([
                 ev.event_type,
                 ev.severity,
@@ -1189,7 +1364,11 @@ def stratum_pool_compare(request):
     configured_address = getattr(settings, address_field, '') or ''
     pool_url = getattr(settings, f'{pool_type}_url', '') or ''
 
-    latest = PoolStats.objects.filter(pool_type=pool_type).order_by('-recorded_at').first()
+    samples = PoolStats.objects.filter(pool_type=pool_type)
+    # The collector stores each sample under the configured address, unchanged
+    if configured_address:
+        samples = samples.filter(pool_address=configured_address)
+    latest = samples.order_by('-recorded_at').first()
     selected_pool = {
         'pool_type': pool_type,
         'configured_address': configured_address,
@@ -1211,54 +1390,14 @@ def stratum_pool_compare(request):
             'fallback_pool_url': fallback or None,
             'fallback_pool_user': sysinfo.fallback_pool_user if sysinfo else None,
             'using_fallback': sysinfo.using_fallback_pool if sysinfo else None,
-            'stratum_host': _stratum_host(primary),
-            'matches_selected_pool_type': _stratum_matches_pool(primary, pool_type, pool_url),
+            'stratum_host': stratum_host(primary),
+            'matches_selected_pool_type': stratum_matches_pool(primary, pool_type, pool_url),
         })
 
     return Response({
         'selected_pool': selected_pool,
         'devices': devices,
     })
-
-
-POOL_HOST_HINTS = {
-    'ckpool': ('ckpool', 'solo.ckpool', 'eusolo'),
-    'publicpool': ('public-pool', 'publicpool'),
-    'btcpowlab': ('btcpowlab',),
-    'parasite': ('parasite',),
-}
-
-
-def _stratum_host(url: str) -> str:
-    if not url:
-        return ''
-    try:
-        return urlsplit('//' + url.strip().split('://', 1)[-1]).hostname or ''
-    except ValueError:
-        return ''
-
-
-def _pool_type_from_host(host: str) -> str | None:
-    for pool_type, keys in POOL_HOST_HINTS.items():
-        if any(k in host for k in keys):
-            return pool_type
-    return None
-
-
-def _stratum_matches_pool(url: str, pool_type: str, pool_url: str) -> bool | None:
-    """Whether the stratum host belongs to the selected pool; None when it cannot be told."""
-    host = _stratum_host(url)
-    if not host:
-        return None
-    pool_host = _stratum_host(pool_url)
-    if pool_host and (host == pool_host or host.endswith(f'.{pool_host}')):
-        return True
-    host_type = _pool_type_from_host(host)
-    if host_type:
-        return host_type == pool_type
-    # A self-hosted pool can serve its API and stratum on unrelated hosts,
-    # so a mismatch only means something for a well-known pool.
-    return False if _pool_type_from_host(pool_host) == pool_type else None
 
 
 @api_view(['GET'])
@@ -1296,16 +1435,22 @@ def collector_status_view(request):
         )
 
 
+# Rows about users, but not a restart that failed
+USER_NEWS = Q(event_type__startswith='user_') & ~Q(
+    event_type='user_reboot', severity__in=(AlertEvent.SEVERITY_WARN, AlertEvent.SEVERITY_CRITICAL),
+)
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def activity_events_list(request):
     """Activity / alert journal feed.
 
     kind=problem — warn/critical needing attention (default when open=true)
-    kind=highlight — celebrations / info / control audits
+    kind=highlight — records, found blocks and recoveries
     kind=all — everything
     """
-    HIGHLIGHT_TYPES = ('best_difficulty', 'device_online')
+    HIGHLIGHT_TYPES = ('best_difficulty', 'device_online', 'near_miss')
     PROBLEM_TYPES = (
         'device_offline',
         'hashrate_stagnation',
@@ -1324,26 +1469,22 @@ def activity_events_list(request):
         resolved_at__isnull=True,
     ).update(acknowledged_at=timezone.now())
 
-    qs = AlertEvent.objects.all().order_by('-created_at')
+    qs = visible_events(request.user).order_by('-created_at')
     open_only = str(request.query_params.get('open', '')).lower() in ('1', 'true', 'yes')
     kind = (request.query_params.get('kind') or '').lower()
     if not kind:
         kind = 'problem' if open_only else 'all'
 
     if open_only:
-        qs = qs.filter(resolved_at__isnull=True, acknowledged_at__isnull=True)
+        qs = qs.filter(resolved_at__isnull=True, acknowledged_at__isnull=True).exclude(device__is_active=False)
 
     if kind == 'problem':
         qs = qs.filter(
             Q(severity__in=(AlertEvent.SEVERITY_WARN, AlertEvent.SEVERITY_CRITICAL))
             | Q(event_type__in=PROBLEM_TYPES)
-        ).exclude(event_type__in=HIGHLIGHT_TYPES).exclude(event_type__startswith='user_')
+        ).exclude(event_type__in=(*HIGHLIGHT_TYPES, 'block_found')).exclude(USER_NEWS)
     elif kind == 'highlight':
-        qs = qs.filter(
-            Q(event_type__in=HIGHLIGHT_TYPES)
-            | Q(event_type__startswith='user_')
-            | Q(severity=AlertEvent.SEVERITY_INFO)
-        )
+        qs = qs.filter(event_type__in=(*HIGHLIGHT_TYPES, 'block_found'))
 
     severity = request.query_params.get('severity')
     if severity in ('info', 'warn', 'critical'):
@@ -1365,29 +1506,25 @@ def activity_events_list(request):
     except (TypeError, ValueError):
         limit = 50
 
-    # Markers for charts: since= ISO timestamp
-    since = request.query_params.get('since')
+    since = parse_datetime_param(request.query_params.get('since'))
     if since:
-        try:
-            from django.utils.dateparse import parse_datetime
-            dt = parse_datetime(since)
-            if dt:
-                qs = qs.filter(created_at__gte=dt)
-        except Exception:
-            pass
+        qs = qs.filter(created_at__gte=since)
+    until = parse_datetime_param(request.query_params.get('until'))
+    if until:
+        qs = qs.filter(created_at__lte=until)
 
-    open_base = AlertEvent.objects.filter(
+    open_base = visible_events(request.user).filter(
         resolved_at__isnull=True, acknowledged_at__isnull=True
-    ).exclude(event_type__in=HIGHLIGHT_TYPES).exclude(event_type__startswith='user_')
-    total_open = open_base.filter(
+    ).exclude(event_type__in=HIGHLIGHT_TYPES).exclude(USER_NEWS).exclude(device__is_active=False)
+    total_open = open_base.exclude(event_type='block_found').filter(
         Q(severity__in=(AlertEvent.SEVERITY_WARN, AlertEvent.SEVERITY_CRITICAL))
         | Q(event_type__in=PROBLEM_TYPES)
     ).count()
-    critical_open = AlertEvent.objects.filter(
+    critical_open = visible_events(request.user).filter(
         resolved_at__isnull=True,
         acknowledged_at__isnull=True,
         severity=AlertEvent.SEVERITY_CRITICAL,
-    ).exclude(event_type__in=HIGHLIGHT_TYPES).count()
+    ).exclude(event_type__in=(*HIGHLIGHT_TYPES, 'block_found')).exclude(device__is_active=False).count()
 
     events = list(qs[:limit])
     return Response({
@@ -1402,7 +1539,7 @@ def activity_events_list(request):
 @permission_classes([IsAuthenticated])
 def activity_event_acknowledge(request, pk):
     try:
-        event = AlertEvent.objects.get(pk=pk)
+        event = visible_events(request.user).get(pk=pk)
     except AlertEvent.DoesNotExist:
         return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
     event.acknowledged_at = timezone.now()
@@ -1414,7 +1551,7 @@ def activity_event_acknowledge(request, pk):
 @permission_classes([IsAuthenticated])
 def activity_event_snooze(request, pk):
     try:
-        event = AlertEvent.objects.get(pk=pk)
+        event = visible_events(request.user).get(pk=pk)
     except AlertEvent.DoesNotExist:
         return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
     try:
@@ -1431,7 +1568,7 @@ def activity_event_snooze(request, pk):
 @permission_classes([IsAuthenticated])
 def activity_event_resolve(request, pk):
     try:
-        event = AlertEvent.objects.get(pk=pk)
+        event = visible_events(request.user).get(pk=pk)
     except AlertEvent.DoesNotExist:
         return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
     event.resolved_at = timezone.now()

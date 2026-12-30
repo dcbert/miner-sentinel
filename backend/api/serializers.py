@@ -7,6 +7,7 @@ from .models import (
     DEFAULT_NOTIFICATION_RULES,
     merge_notification_rules,
 )
+from .weekly_summary import keep_weekly_summary_state
 
 
 # Protocol defaults when creating via unified API
@@ -132,8 +133,13 @@ class CollectorSettingsSerializer(serializers.ModelSerializer):
             'alert_repeat_minutes',
             'metrics_retention_days',
             'alert_retention_days',
+            'firmware_check_enabled',
             'energy_rate',
             'energy_currency',
+            'energy_second_rate_enabled',
+            'energy_second_rate',
+            'energy_second_rate_start',
+            'energy_second_rate_end',
             'show_revenue_stats',
             'cached_btc_price',
             'cached_network_hashrate',
@@ -189,13 +195,20 @@ class CollectorSettingsSerializer(serializers.ModelSerializer):
             return {}
         if not isinstance(value, dict):
             raise serializers.ValidationError('Must be an object')
-        return merge_notification_rules(value)
+        stored = getattr(self.instance, 'notification_rules', None)
+        return keep_weekly_summary_state(merge_notification_rules(value), stored)
 
     def validate_quiet_hours_start(self, value):
         return self._validate_hhmm(value, 'quiet_hours_start')
 
     def validate_quiet_hours_end(self, value):
         return self._validate_hhmm(value, 'quiet_hours_end')
+
+    def validate_energy_second_rate_start(self, value):
+        return self._validate_hhmm(value, 'energy_second_rate_start')
+
+    def validate_energy_second_rate_end(self, value):
+        return self._validate_hhmm(value, 'energy_second_rate_end')
 
     def validate_alert_repeat_minutes(self, value):
         try:
@@ -247,7 +260,14 @@ class CollectorSettingsSerializer(serializers.ModelSerializer):
             if secret in to_clear and secret not in validated_data:
                 validated_data[secret] = ''
 
-        return super().update(instance, validated_data)
+        # The data service writes last_sent_at at any time: save only what was sent
+        if 'notification_rules' in validated_data:
+            stored = CollectorSettings.objects.values_list('notification_rules', flat=True).get(pk=instance.pk)
+            keep_weekly_summary_state(validated_data['notification_rules'], stored)
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(update_fields=[*validated_data, 'updated_at'])
+        return instance
 
 
 class AlertEventSerializer(serializers.ModelSerializer):

@@ -49,6 +49,16 @@ npm run build    # fails on a dead link
 
 Change a page in the same pull request as the code it describes.
 
+## Releases
+
+The version number comes from the newest `## [x.y.z]` heading in `CHANGELOG.md`. The app shows that number and that section as release notes.
+
+1. In `CHANGELOG.md`, rename `[Unreleased]` to `[x.y.z] - date`.
+2. Run `npm run release-notes` in `frontend/` and commit `src/lib/release.json`. The Docker build of the frontend cannot read `CHANGELOG.md`, so this file is committed.
+3. Set the same version in the `README.md` badge and in `umbrel/umbrel-app.yml` (with new `releaseNotes`). The frontend tests fail if one of these is different.
+4. Run the **Build & Push for Umbrel** workflow with `vx.y.z`, or `build_and_push_for_umbrel.sh`. The workflow stops if the version does not match.
+5. Update the app in the Umbrel app store repository.
+
 ## Pull requests
 
 1. Branch from `main`, keep the change focused, match the existing style.

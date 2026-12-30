@@ -79,6 +79,14 @@ def _parse_iso_datetime(value: Any) -> Optional[datetime]:
     return _ensure_aware(dt)
 
 
+def parse_datetime_param(value: Any) -> Optional[datetime]:
+    """An ISO 8601 query param, or None when it is missing or invalid."""
+    try:
+        return _parse_iso_datetime(value)
+    except ValueError:
+        return None
+
+
 def _duration_parts(start: datetime, end: datetime, max_hours: int, max_days: int) -> Tuple[int, int]:
     """Derive hours/days from an absolute span without float-ceil noise.
 

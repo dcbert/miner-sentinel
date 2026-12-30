@@ -58,9 +58,10 @@ website: https://github.com/dcbert/miner-sentinel
 dependencies: []
 repo: https://github.com/dcbert/miner-sentinel
 support: https://github.com/dcbert/miner-sentinel/issues
-port: 3080
+port: 3082
 gallery: []
 path: ""
+defaultShell: backend
 defaultUsername: "admin"
 deterministicPassword: true
 submitter: Davide Bert

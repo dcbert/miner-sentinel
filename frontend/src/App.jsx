@@ -1,4 +1,5 @@
 import Layout from '@/components/layout/Layout';
+import SetupGuide from '@/components/setup/SetupGuide';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/toaster';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
@@ -7,15 +8,17 @@ import ActivityPage from '@/pages/ActivityPage';
 import AnalyticsDashboard from '@/pages/AnalyticsDashboard';
 import AvalonDeviceDetails from '@/pages/AvalonDeviceDetails';
 import BitAxeDeviceDetailsRedirect from '@/pages/BitAxeDeviceDetailsRedirect';
+import ChoosePasswordPage from '@/pages/ChoosePasswordPage';
 import DeviceDetails from '@/pages/DeviceDetails';
 import LoginPage from '@/pages/LoginPage';
 import MiningDashboard from '@/pages/MiningDashboard';
 import OverviewDashboard from '@/pages/OverviewDashboard';
 import SettingsPage from '@/pages/SettingsPage';
-import { Navigate, Route, BrowserRouter as Router, Routes } from 'react-router-dom';
+import { useState } from 'react';
+import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from 'react-router-dom';
 
 function AppRoutes() {
-  const { isAuthenticated, isLoading, login } = useAuth()
+  const { isAuthenticated, isLoading, user, login, logout, updateUser } = useAuth()
 
   if (isLoading) {
     return (
@@ -44,11 +47,16 @@ function AppRoutes() {
     )
   }
 
+  if (user?.must_change_password) {
+    return <ChoosePasswordPage user={user} onDone={updateUser} onSignOut={logout} />
+  }
+
   return (
     <TimeRangeProvider>
       <Layout>
         <Routes>
           <Route path="/" element={<OverviewDashboard />} />
+          {user?.role === 'admin' && <Route path="/setup" element={<SetupGuide />} />}
           <Route path="/mining" element={<MiningDashboard />} />
           <Route path="/activity" element={<ActivityPage />} />
           {/* Unified device detail (all makes) */}
@@ -66,13 +74,22 @@ function AppRoutes() {
 }
 
 function App() {
+  // A data router, so that a page can hold back navigation with useBlocker
+  const [router] = useState(() =>
+    createBrowserRouter([
+      {
+        path: '*',
+        element: (
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        ),
+      },
+    ]),
+  )
   return (
     <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
-      <Router>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </Router>
+      <RouterProvider router={router} />
       <Toaster />
     </ThemeProvider>
   )

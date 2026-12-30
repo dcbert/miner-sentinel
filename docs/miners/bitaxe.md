@@ -32,8 +32,9 @@ Blocks found is always 0 for this make.
 |---|---|
 | Reboot | `POST /api/system/restart` |
 | Fan | auto, or a fixed 0–100 % |
-| Frequency | sets MHz. The app offers presets from 400 to 600 MHz; it does not enforce limits, so stay within what your board supports |
-| Voltage | sets core voltage in mV. Presets from 1000 to 1250 mV; no limits enforced |
+| Frequency | sets MHz from the miner's own option list (`GET /api/system/asic`). Values outside the list's range are refused |
+| Voltage | sets core voltage in mV from the same list, with the same refusal. Absolute limits are used when the firmware reports them |
+| Auto-tune | steps through the option pairs and applies the best one. See [Device controls](../guide/controls#auto-tune) |
 | Pause / resume | standby without a reboot. Older firmware without it answers "not supported" |
 | Pool | sets stratum URL, user and password, then reboots |
 

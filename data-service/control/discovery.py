@@ -14,29 +14,37 @@ import requests
 logger = logging.getLogger(__name__)
 
 
+def read_axeos(ip: str, timeout: float = 0.8) -> dict[str, Any]:
+    resp = requests.get(f'http://{ip}/api/system/info', timeout=timeout, allow_redirects=False)
+    if resp.status_code != 200:
+        raise requests.exceptions.HTTPError(response=resp)
+    data = resp.json()
+    hostname = data.get('hostname') or data.get('Hostname') or ip
+    identity = data.get('identity') if isinstance(data.get('identity'), dict) else {}
+    model = (
+        data.get('ASICModel') or data.get('boardVersion') or data.get('deviceModel')
+        or identity.get('hwModel') or 'AxeOS'
+    )
+    return {
+        'ip_address': ip,
+        'make': 'bitaxe',
+        'protocol': 'http_axeos',
+        'port': 80,
+        'suggested_name': str(hostname)[:100],
+        'suggested_device_id': str(hostname).lower().replace(' ', '-')[:64] or ip.replace('.', '-'),
+        'model': str(model)[:100] if model else None,
+        'firmware': data.get('version') or data.get('axeOSVersion'),
+    }
+
+
 def _probe_axeos(ip: str, timeout: float = 0.8) -> dict[str, Any] | None:
     try:
-        resp = requests.get(f'http://{ip}/api/system/info', timeout=timeout)
-        if resp.status_code != 200:
-            return None
-        data = resp.json()
-        hostname = data.get('hostname') or data.get('Hostname') or ip
-        model = data.get('ASICModel') or data.get('boardVersion') or data.get('deviceModel') or 'AxeOS'
-        return {
-            'ip_address': ip,
-            'make': 'bitaxe',
-            'protocol': 'http_axeos',
-            'port': 80,
-            'suggested_name': str(hostname)[:100],
-            'suggested_device_id': str(hostname).lower().replace(' ', '-')[:64] or ip.replace('.', '-'),
-            'model': str(model)[:100] if model else None,
-            'firmware': data.get('version') or data.get('axeOSVersion'),
-        }
+        return read_axeos(ip, timeout)
     except Exception:  # noqa: BLE001
         return None
 
 
-def _probe_cgminer(ip: str, port: int = 4028, timeout: float = 0.8) -> dict[str, Any] | None:
+def read_cgminer(ip: str, port: int = 4028, timeout: float = 0.8) -> dict[str, Any]:
     sock = None
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -54,7 +62,7 @@ def _probe_cgminer(ip: str, port: int = 4028, timeout: float = 0.8) -> dict[str,
                 break
         text = raw.decode('utf-8', errors='ignore').replace('\x00', '').strip()
         if not text:
-            return None
+            raise TimeoutError('empty reply')
         parsed = json.loads(text)
         version = (parsed.get('VERSION') or [{}])[0] if isinstance(parsed, dict) else {}
         prod = version.get('PROD') or version.get('MODEL') or 'Avalon'
@@ -68,11 +76,16 @@ def _probe_cgminer(ip: str, port: int = 4028, timeout: float = 0.8) -> dict[str,
             'model': str(prod)[:100],
             'firmware': version.get('CGMiner') or version.get('API'),
         }
-    except Exception:  # noqa: BLE001
-        return None
     finally:
         if sock:
             sock.close()
+
+
+def _probe_cgminer(ip: str, port: int = 4028, timeout: float = 0.8) -> dict[str, Any] | None:
+    try:
+        return read_cgminer(ip, port, timeout)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _hosts_from_cidr(cidr: str, limit: int = 254) -> list[str]:

@@ -110,6 +110,12 @@ class TelegramNotifier:
 
         return self.send_message(message)
 
+    def send_block_found_alert(self, device_id: str, device_name: str, detail: str):
+        return self.send_message(f"🏆 <b>Block found</b>\n\n{html.escape(detail)}")
+
+    def send_near_miss_alert(self, device_id: str, device_name: str, detail: str):
+        return self.send_message(f"🎯 <b>Near miss</b>\n\n{html.escape(detail)}")
+
     def send_device_offline_alert(self, device_id: str, device_name: str, last_seen: str, error_message: str = ""):
         """Send device offline alert."""
         message = (
