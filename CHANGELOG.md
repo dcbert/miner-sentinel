@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
+New design of every page, users with roles, block found alerts, a guided auto-tune, and analytics that show which miner loses hashrate and why. Read "Default password", "Users without the admin role" and "PostgreSQL port" under Changed before you update.
+
 ### Added
 
 - **Setup guide** — an install with no miner opens a short guide: find miners, connect the pool, set an alert channel. It can be opened again from Settings, and the first poll starts by itself when a miner is added (GH-63).
