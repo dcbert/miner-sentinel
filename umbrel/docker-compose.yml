@@ -22,6 +22,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 120s
 
   backend:
     image: dcbert/minersentinel-backend:latest@sha256:b0d59747a888b8dab388065cfc7d3613fda214c147a017bc0d0ea530144a080d
