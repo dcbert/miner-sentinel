@@ -12,6 +12,7 @@ const KINDS = {
   voltage: ['Core voltage', ' mV'],
   firmware: ['Firmware', ''],
   workmode: ['Work mode', ''],
+  profile: ['Tuning profile', ''],
   fan: ['Fan', ''],
 }
 
@@ -86,7 +87,7 @@ export default function SettingChanges({ changes }) {
       <p className="text-sm text-muted-foreground">
         {changes.length
           ? 'Averages while the miner was hashing: up to 7 days on each side, without the first hour. A warmer or colder room changes the temperature too.'
-          : 'No change of frequency, core voltage, fan, work mode or firmware in the last 90 days.'}
+          : 'No change of frequency, core voltage, fan, work mode, tuning profile or firmware in the last 90 days.'}
       </p>
       {shown.length > 0 && (
         <ul className="mt-3 divide-y border-t">

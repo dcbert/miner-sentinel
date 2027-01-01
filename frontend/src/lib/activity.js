@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from '@/lib/formatters'
 import {
   Award,
   Fan,
+  Gauge,
   Power,
   RefreshCw,
   Server,
@@ -123,6 +124,11 @@ const EVENT_META = {
     icon: Fan,
     tone: 'neutral',
   },
+  profile_changed: {
+    label: 'Tuning profile updated',
+    icon: Gauge,
+    tone: 'neutral',
+  },
 }
 
 const TONE_STYLES = {
@@ -222,6 +228,10 @@ const CONTROL_SENTENCES = {
   workmode: ({ label }) => {
     const to = label ? ` to ${label.toLowerCase()}` : ''
     return [`Work mode set${to} on {name}`, `Could not set the work mode${to} on {name}`]
+  },
+  profile: ({ label }) => {
+    const to = label ? ` to ${label.toLowerCase()}` : ''
+    return [`Tuning profile set${to} on {name}`, `Could not set the tuning profile${to} on {name}`]
   },
 }
 

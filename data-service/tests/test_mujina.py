@@ -10,8 +10,6 @@ import requests
 from collectors.mujina_collector import PROTOCOL_MUJINA, MujinaCollector
 
 from control import connection_test, discovery
-from control.capabilities import capabilities_for_make
-from control.dispatcher import execute_control
 from control.tune_service import TuneManager
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 'mujina'
@@ -101,7 +99,30 @@ def test_failing_label_endpoints_do_not_hide_the_miner(failure):
 
 
 def test_paused_miner_has_no_hashrate():
-    assert snapshot(nano(**{'api/v0/miner': load('api/v0/miner') | {'paused': True}})).mining.hashrate_ghs == 0
+    snap = snapshot(nano(**{'nano3s-detail': load('nano3s-detail') | {'paused': True}}))
+    assert snap.mining.hashrate_ghs == 0
+    assert snap.system.details['control_state']['paused'] is True
+
+
+def test_pause_flag_that_does_not_stop_the_chips_is_ignored():
+    snap = snapshot(nano(**{'api/v0/miner': load('api/v0/miner') | {'paused': True}}))
+    assert snap.mining.hashrate_ghs == 5370
+    assert snap.system.details['control_state']['paused'] is False
+
+
+@pytest.mark.parametrize('paused', [True, False])
+def test_a_paused_miner_gives_no_stagnation_alert(paused):
+    collector = MujinaCollector('postgresql://u:p@localhost/db')
+    collector.writer = MagicMock()
+    with web(nano(**{'nano3s-detail': load('nano3s-detail') | {'paused': paused}})), \
+            patch.object(collector, 'get_db_connection') as db, \
+            patch.object(collector, 'update_device_status'), \
+            patch.object(collector, 'check_hashrate_stagnation') as stagnation, \
+            patch.object(collector, 'check_best_difficulty_improvement'), \
+            patch('collectors.avalon_collector.run_device_health_checks'):
+        db.return_value.cursor.return_value.fetchone.return_value = (1, 'Desk')
+        collector.collect_device_data('nano', IP)
+    assert stagnation.called is not paused
 
 
 def test_recovery_sends_nothing_to_a_miner_that_got_mujina():
@@ -220,12 +241,40 @@ def test_discovery_asks_a_silent_address_only_once():
     assert get.call_count == 1
 
 
-def test_no_controls():
-    assert not any(capabilities_for_make('avalon', PROTOCOL_MUJINA).values())
-    assert capabilities_for_make('avalon', 'cgminer_tcp')['workmode'] is True
-    with patch('control.dispatcher.AvalonControlAdapter') as adapter, pytest.raises(ValueError):
-        execute_control(make='avalon', ip_address=IP, port=80, action='reboot', protocol=PROTOCOL_MUJINA)
-    adapter.assert_not_called()
+TUNER = 'api/v0/boards/nano3s-0/tuner'
+FAN = 'api/v0/boards/nano3s-0/fan'
+
+
+def control_state(**changes):
+    return snapshot(nano(**changes)).system.details['control_state']
+
+
+def test_control_state_of_firmware_that_does_not_report_the_fan_mode():
+    state = control_state(**{TUNER: {'enabled': True, 'profile': 'balanced', 'target': None}, FAN: 405})
+    assert state == {'fan': {'mode': None, 'percent': 45}, 'profile': 'balanced', 'paused': False}
+
+
+@pytest.mark.parametrize('fan, expected', [
+    ({'auto': True, 'percent': 30}, {'mode': 'auto', 'percent': 45}),
+    ({'auto': False, 'percent': 60}, {'mode': 'fixed', 'percent': 60}),
+])
+def test_control_state_fan_mode(fan, expected):
+    assert control_state(**{FAN: fan})['fan'] == expected
+
+
+@pytest.mark.parametrize('tuner', [
+    {'enabled': False, 'profile': 'quiet'},
+    {'enabled': True, 'profile': None, 'target': {'axis': 'power', 'value': 100}},
+])
+def test_control_state_without_a_profile(tuner):
+    assert control_state(**{TUNER: tuner})['profile'] is None
+
+
+@pytest.mark.parametrize('failure', [500, HTML, requests.exceptions.ReadTimeout()])
+def test_failing_control_reads_do_not_hide_the_miner(failure):
+    snap = snapshot(nano(**{TUNER: failure, FAN: failure}))
+    assert snap.mining.hashrate_ghs == 5370
+    assert snap.system.details['control_state']['profile'] is None
 
 
 def test_diagnostics_read_every_endpoint():

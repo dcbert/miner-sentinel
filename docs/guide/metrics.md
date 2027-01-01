@@ -75,7 +75,7 @@ Analytics → Performance divides the range into time slots of 10 minutes (longe
 
 ## Before and after a change
 
-- Changes of frequency, core voltage and firmware are found in the readings, also when they were made on the miner itself. Fan and work mode changes are known only when they were made in MinerSentinel, by you or by auto-tune. An Avalon sets its frequency itself, so its frequency is not a change. The core voltage is known for Bitaxe miners.
+- Changes of frequency, core voltage and firmware are found in the readings, also when they were made on the miner itself. Fan, work mode and tuning profile changes are known only when they were made in MinerSentinel, by you or by auto-tune. An Avalon sets its frequency itself, so its frequency is not a change. The core voltage is known for Bitaxe miners.
 - Changes less than 2 hours apart, such as an auto-tune run, are one change.
 - The averages cover up to 7 days on each side, without the first hour after the change, and stop at the next change. Only readings with a hashrate count.
 - Each side needs 6 hours of readings.

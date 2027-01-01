@@ -844,35 +844,52 @@ CONTROL_CAPABILITIES = {
     'bitaxe': {
         'reboot': True, 'fan': True, 'frequency': True, 'voltage': True,
         'pause': True, 'resume': True, 'set_pool': True, 'workmode': False, 'autotune': True,
+        'profile': False,
     },
     'avalon': {
         'reboot': True, 'fan': True, 'frequency': False, 'voltage': False,
         'pause': False, 'resume': False, 'set_pool': False, 'workmode': True, 'autotune': True,
+        'profile': False,
     },
     'nmaxe': {
         'reboot': True, 'fan': True, 'frequency': True, 'voltage': True,
         'pause': False, 'resume': False, 'set_pool': True, 'workmode': False,
+        'profile': False,
     },
     'nerdnos': {
         'reboot': False, 'fan': False, 'frequency': False, 'voltage': False,
         'pause': False, 'resume': False, 'set_pool': False, 'workmode': False,
+        'profile': False,
     },
+}
+
+MUJINA_CAPABILITIES = {
+    'reboot': True, 'fan': True, 'frequency': False, 'voltage': False,
+    'pause': True, 'resume': True, 'set_pool': True, 'workmode': False, 'autotune': False,
+    'profile': True,
 }
 
 
 def _capabilities(device):
-    # Mujina firmware is read-only so far, whatever the make supports
     if device.protocol == Device.PROTOCOL_HTTP_MUJINA:
-        return {}
+        return MUJINA_CAPABILITIES
     return CONTROL_CAPABILITIES.get(device.make, {})
 
 
-CONTROL_CONFIRM_ACTIONS = frozenset({'reboot', 'set_pool', 'workmode'})
+CONTROL_CONFIRM_ACTIONS = frozenset({'reboot', 'set_pool', 'workmode', 'profile'})
 
 
 def _data_service_url():
     import os
     return os.environ.get('DATA_SERVICE_URL', 'http://data-service:5000')
+
+
+def _without_passwords(value):
+    if isinstance(value, dict):
+        return {k: _without_passwords(v) for k, v in value.items() if 'pass' not in str(k).lower()}
+    if isinstance(value, list):
+        return [_without_passwords(v) for v in value]
+    return value
 
 
 def _log_control_event(device, action, success, result=None, error=None, user=None):
@@ -886,6 +903,7 @@ def _log_control_event(device, action, success, result=None, error=None, user=No
         'resume': 'mining_resumed',
         'set_pool': 'pool_changed',
         'workmode': 'workmode_changed',
+        'profile': 'profile_changed',
     }
     event_type = event_type_map.get(action, f'control_{action}')
     severity = AlertEvent.SEVERITY_INFO if success else AlertEvent.SEVERITY_WARN
@@ -898,7 +916,7 @@ def _log_control_event(device, action, success, result=None, error=None, user=No
     payload = {
         'action': action,
         'success': success,
-        'result': result if isinstance(result, dict) else {},
+        'result': _without_passwords(result) if isinstance(result, dict) else {},
         'error': error,
         'user': getattr(user, 'username', None),
     }
@@ -938,6 +956,7 @@ def device_capabilities(request, make, device_id):
     if not caps:
         caps = {k: False for k in (
             'reboot', 'fan', 'frequency', 'voltage', 'pause', 'resume', 'set_pool', 'workmode', 'autotune',
+            'profile',
         )}
 
     from .lib.devices_status import is_device_online_server
@@ -949,6 +968,7 @@ def device_capabilities(request, make, device_id):
         'offline': not online,
         'capabilities': caps,
         'confirm_actions': sorted(CONTROL_CONFIRM_ACTIONS),
+        'pool_restarts': device.protocol != Device.PROTOCOL_HTTP_MUJINA,
     })
 
 

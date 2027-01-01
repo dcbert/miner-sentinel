@@ -87,7 +87,8 @@ def _reading_changes(devices, since):
 def _logged_changes(devices, since):
     by_pk = {d.pk: d for d in devices}
     events = AlertEvent.objects.filter(
-        device__in=devices, created_at__gte=since, event_type__in=('fan_changed', 'workmode_changed'),
+        device__in=devices, created_at__gte=since,
+        event_type__in=('fan_changed', 'workmode_changed', 'profile_changed'),
     )
     for event in events:
         payload = event.payload if isinstance(event.payload, dict) else {}
@@ -97,8 +98,9 @@ def _logged_changes(devices, since):
         if isinstance(result.get('result'), dict):
             result = result['result']
         params = result.get('params') if isinstance(result.get('params'), dict) else {}
-        if event.event_type == 'workmode_changed':
-            yield by_pk[event.device_id], event.created_at, 'workmode', None, params.get('label')
+        if event.event_type in ('workmode_changed', 'profile_changed'):
+            kind = event.event_type.removesuffix('_changed')
+            yield by_pk[event.device_id], event.created_at, kind, None, params.get('label')
         else:
             percent = params.get('percent', params.get('fanspeed'))
             automatic = params.get('auto') is True or params.get('autofanspeed') == 1

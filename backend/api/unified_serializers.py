@@ -85,6 +85,7 @@ class UnifiedSystemSerializer(serializers.ModelSerializer):
     is_using_fallback = serializers.BooleanField(source='using_fallback_pool', read_only=True, allow_null=True)
     free_heap = serializers.SerializerMethodField()
     is_psram_available = serializers.SerializerMethodField()
+    control_state = serializers.SerializerMethodField()
 
     class Meta:
         model = DeviceSystemInfo
@@ -100,7 +101,7 @@ class UnifiedSystemSerializer(serializers.ModelSerializer):
             'display_type', 'display_rotation', 'invert_screen', 'display_timeout',
             'stratum_url', 'stratum_port', 'stratum_user',
             'fallback_stratum_url', 'fallback_stratum_port', 'is_using_fallback',
-            'free_heap', 'is_psram_available', 'created_at',
+            'free_heap', 'is_psram_available', 'control_state', 'created_at',
         ]
 
     def _d(self, obj, key, default=None):
@@ -189,6 +190,9 @@ class UnifiedSystemSerializer(serializers.ModelSerializer):
 
     def get_is_psram_available(self, obj):
         return self._d(obj, 'is_psram_available', False)
+
+    def get_control_state(self, obj):
+        return self._d(obj, 'control_state')
 
 
 class UnifiedPoolSerializer(serializers.ModelSerializer):

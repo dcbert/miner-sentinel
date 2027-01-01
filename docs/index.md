@@ -25,5 +25,5 @@ features:
   - title: Alerts where you are
     details: Telegram, Discord, ntfy, Gotify or a webhook, with quiet hours and a journal of every alert.
   - title: Control your miners
-    details: Reboot, fan, frequency and voltage, pool and work mode, where the firmware supports it.
+    details: Reboot, fan, frequency and voltage, pool, work mode and tuning profile, where the firmware supports it.
 ---

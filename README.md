@@ -50,7 +50,7 @@ MinerSentinel watches the Bitcoin miners on your home network from one dashboard
 - **Miners:** Bitaxe and NerdQAxe (AxeOS), NMAxe, NerdNOS, Avalon Nano 3 / 3S / Q, in one registry with the same units (GH/s, °C, W, J/TH).
 - **Solo pools:** CKPool, Public Pool, BTC PoW Lab, Parasite, with a check that your miners point to the pool you track.
 - **Alerts:** Telegram, Discord, ntfy, Gotify or a webhook; quiet hours, repeat limits, and an Activity journal of every alert.
-- **Controls:** reboot, fan, frequency and voltage, pause/resume, pool, Avalon work mode, where the firmware supports it.
+- **Controls:** reboot, fan, frequency and voltage, pause/resume, pool, Avalon work mode or tuning profile, where the firmware supports it.
 - **Analytics:** history over any range, efficiency, energy cost, solo-mining odds.
 
 | Make | Connects over | Details |
@@ -59,7 +59,7 @@ MinerSentinel watches the Bitcoin miners on your home network from one dashboard
 | NMAxe / NMAxeGamma | HTTP | [docs](https://dcbert.github.io/miner-sentinel/miners/nmaxe) |
 | NerdNOS | HTTP | [docs](https://dcbert.github.io/miner-sentinel/miners/nerdnos) |
 | Avalon Nano 3 / 3S / Q | cgminer TCP 4028 | [docs](https://dcbert.github.io/miner-sentinel/miners/avalon) |
-| Avalon Nano 3S with Mujina firmware (ixOS), read-only | HTTP 80 | [docs](https://dcbert.github.io/miner-sentinel/miners/avalon#mujina-firmware-ixos) |
+| Avalon Nano 3S with Mujina firmware (ixOS) | HTTP 80 | [docs](https://dcbert.github.io/miner-sentinel/miners/avalon#mujina-firmware-ixos) |
 
 ---
 

@@ -14,7 +14,7 @@ function describeFan({ mode, percent, rpm }) {
   const pct = percent != null ? `${percent}%` : null
   if (mode === 'auto') return ['Automatic', pct && `now ${pct}`, speed].filter(Boolean).join(', ')
   if (mode === 'fixed') return [pct ? `Fixed at ${pct}` : 'Fixed speed', speed].filter(Boolean).join(', ')
-  return speed ? `${speed}, mode not reported` : 'Not reported by the miner'
+  return pct || speed ? [pct, speed, 'mode not reported'].filter(Boolean).join(', ') : 'Not reported by the miner'
 }
 
 export default function FanRow({ current, min, disabled, onApply }) {

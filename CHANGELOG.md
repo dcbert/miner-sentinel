@@ -9,11 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Avalon Nano 3S with Mujina firmware (ixOS)** — a miner flashed with the open-source Mujina firmware stays an Avalon and keeps its history. When you add or edit an Avalon, a **Firmware** choice appears, and the connection test sets it. The network search finds these miners too. MinerSentinel only reads them for now: controls and auto-tune are off (GH-97).
+- **Avalon Nano 3S with Mujina firmware (ixOS)** — a miner flashed with the open-source Mujina firmware stays an Avalon and keeps its history. When you add or edit an Avalon, a **Firmware** choice appears, and the connection test sets it. The network search finds these miners too. Auto-tune and automatic restart are not available for them (GH-97).
+- **Controls for Mujina firmware** — reboot, fan, pause and resume, pool (without a reboot) and the firmware's tuning profiles Quiet, Efficient, Balanced and Max hash. Frequency and voltage are not available (GH-101).
 
 ### Fixed
 
 - **502 after the backend restarts** — the page no longer answers 502, or reaches another app, when the backend gets a new address (GH-98).
+- **Pool password in Activity** — a pool change no longer stores the pool password in the event. Events from before this version can still contain it (GH-101).
+- **Paused Avalon** — a paused miner with Mujina firmware no longer gives a hashrate stagnation alert (GH-101).
 
 ## [1.3.0] - 2026-12-30
 

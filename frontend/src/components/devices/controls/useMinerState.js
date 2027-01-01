@@ -9,6 +9,8 @@ import useRefreshOnVisible from '@/lib/useRefreshOnVisible'
 const REFRESH_MS = 30000
 // Hashrate can stay above 0 for a while after a pause, because miners report an average
 const PAUSE_SETTLE_MS = 5 * 60 * 1000
+// A miner with a control state may still report the old one for this long after a change
+const CONTROL_STATE_LAG_MS = 15 * 1000
 
 function readWorkmode(system) {
   const raw = system?.details?.WORKMODE ?? system?.details?.workmode ?? system?.workmode
@@ -31,18 +33,23 @@ export function readSettings(make, data) {
   const mining = data?.latest_mining || {}
   // Only AxeOS reports the fan mode; the API fills in "automatic" for the other makes
   const knowsFanMode = make === 'bitaxe' && !!data?.latest_system
+  const control = system.control_state
   const hashrate = mining.hashrate_ghs
+  const hashing = hashrate == null ? null : hashrate > 0 ? 'running' : 'idle'
   return {
     fan: {
-      mode: knowsFanMode ? (system.auto_fan_speed === false ? 'fixed' : 'auto') : null,
-      percent: reported(system.fan_speed_percent),
+      mode: control
+        ? control.fan?.mode ?? null
+        : knowsFanMode ? (system.auto_fan_speed === false ? 'fixed' : 'auto') : null,
+      percent: reported(control?.fan?.percent ?? system.fan_speed_percent),
       rpm: hardware.fan_speed_rpm ?? null,
     },
     frequency: positive(hardware.frequency_mhz),
     // hardware.voltage is the input voltage, never a substitute for the core voltage
     voltage: positive(system.core_voltage),
     workmode: readWorkmode(data?.latest_system),
-    mining: hashrate == null ? null : hashrate > 0 ? 'running' : 'idle',
+    profile: control?.profile ?? null,
+    mining: control?.paused ? 'paused' : hashing,
     pool: poolAddress(system.stratum_url || mining.pool_url, system.stratum_port),
   }
 }
@@ -66,10 +73,11 @@ export default function useMinerState(make, deviceId, device) {
     if (details.status === 'fulfilled') {
       setData(details.value.data)
       const reading = details.value.data?.latest_mining
+      const reportsPause = !!details.value.data?.latest_system?.control_state
       setApplied((prev) => {
         const pause = prev.mining
         const stopped =
-          pause?.value === 'paused' && reading?.hashrate_ghs === 0 && reading.recorded_at !== pause.readingAt
+          !reportsPause && pause?.value === 'paused' && reading?.hashrate_ghs === 0 && reading.recorded_at !== pause.readingAt
         if (!stopped) return prev
         const next = { ...prev }
         delete next.mining
@@ -89,8 +97,15 @@ export default function useMinerState(make, deviceId, device) {
   const readingAt = data?.latest_mining?.recorded_at ?? null
   // The page's copy of the readings covers for a failed request of our own
   const settings = readSettings(make, data ?? device)
+  const hasControlState = !!(data ?? device)?.latest_system?.control_state
   let pauseIgnored = false
   for (const [key, entry] of Object.entries(applied)) {
+    if (hasControlState) {
+      // The miner reports its own state, so its word counts, also when that is "unknown"
+      const fresh = readingAt !== entry.readingAt && new Date(readingAt).getTime() > entry.serverAt + CONTROL_STATE_LAG_MS
+      if (!fresh) settings[key] = entry.value
+      continue
+    }
     const newerReading = readingAt !== entry.readingAt && settings[key] != null
     const paused = entry.value === 'paused'
     if (paused && newerReading && Date.now() - entry.at > PAUSE_SETTLE_MS) pauseIgnored = true
@@ -98,7 +113,8 @@ export default function useMinerState(make, deviceId, device) {
   }
 
   const remember = useCallback(
-    (key, value) => setApplied((prev) => ({ ...prev, [key]: { value, readingAt, at: Date.now() } })),
+    (key, value, serverAt = Date.now()) =>
+      setApplied((prev) => ({ ...prev, [key]: { value, readingAt, at: Date.now(), serverAt } })),
     [readingAt],
   )
   const forget = useCallback(() => {

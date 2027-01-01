@@ -84,6 +84,18 @@ describe('describeEvent', () => {
     expect(join(d)).toBe('Fan set to 80% on Rig by satoshi')
   })
 
+  it('names the tuning profile', () => {
+    const ev = {
+      event_type: 'profile_changed',
+      device_name: 'Rig',
+      payload: { action: 'profile', success: true, result: { params: { profile: 'max_hash', label: 'Max hash' } } },
+    }
+    expect(join(describeEvent(ev))).toBe('Tuning profile set to max hash on Rig')
+    expect(join(describeEvent({ ...ev, payload: { action: 'profile', success: false } }))).toBe(
+      'Could not set the tuning profile on Rig',
+    )
+  })
+
   it('says when an action failed and keeps the reason for the details', () => {
     const ev = {
       event_type: 'user_reboot',

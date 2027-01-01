@@ -72,7 +72,7 @@ Tabs: **Performance**, **Luck**, **Energy & cost** and **Compare**. The tab is k
 **Performance** shows which miner loses hashrate, since when, and what a change did:
 
 - How many miners ran below their normal hashrate, and one row for each miner, the largest loss first. Each bar is one hour (ranges up to 2 days), one day (up to 31 days) or one week. A full bar is the normal hashrate. Select the bars of a miner to see what it lost and when. See [Lost hashrate](./metrics#lost-hashrate).
-- **Before and after a change**: hashrate, power, efficiency, temperature and rejected shares before and after a change of frequency, core voltage, fan, work mode or firmware. It lists the newest 20 changes of the last 90 days, whatever range is selected.
+- **Before and after a change**: hashrate, power, efficiency, temperature and rejected shares before and after a change of frequency, core voltage, fan, work mode, tuning profile or firmware. It lists the newest 20 changes of the last 90 days, whatever range is selected.
 - **Miners and pool**: the hashrate your miners report next to the hashrate the pool sees.
 - **Results at each setting**: the averages at each frequency and core voltage a miner has used, the most efficient first.
 
