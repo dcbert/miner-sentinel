@@ -1,78 +1,21 @@
 {
-  "version": "1.3.0",
-  "date": "2026-12-30",
-  "summary": "New design of every page, users with roles, block found alerts, a guided auto-tune, and analytics that show which miner loses hashrate and why. Read \"Default password\", \"Users without the admin role\" and \"PostgreSQL port\" under Changed before you update.",
+  "version": "1.4.0",
+  "date": "2027-01-01",
+  "summary": "Support for the Avalon Nano 3S with the open-source Mujina firmware, with controls, and a fix for error 502 after a restart. If you update from 1.2.1 or older, read the notes of 1.3.0 first.",
   "sections": [
     {
       "title": "Added",
       "items": [
-        "**Setup guide** — an install with no miner opens a short guide: find miners, connect the pool, set an alert channel. It can be opened again from Settings, and the first poll starts by itself when a miner is added.",
-        "**Test connection** — Add Device checks the miner first, says which model it found or why it failed, and asks before it saves a miner that does not answer.",
-        "**Block found alert** — a critical alert and an in-app banner when a block is found, and an optional near-miss alert at a chosen percent of the network difficulty. To compare, the data service reads the network difficulty from mempool.space when a best share rises.",
-        "**Uptime and weekly summary** — uptime for 24 hours, 7 days and 30 days on each device page, and an optional weekly message with hashrate, uptime, best share and energy cost.",
-        "**Copy diagnostics** — an entry in the \"⋯\" menu of a miner page copies the raw miner reply, versions and collector errors for bug reports, with private values removed on the server.",
-        "**App version and release notes** — the version is shown in the sidebar and in Settings → About, and the release notes show once after an update.",
-        "**Safe tuning and auto-tune** — frequency and voltage come from the miner's own options. A guided auto-tune looks for the best setting within your limits, and restores your settings when it is stopped or fails. Manual changes that would disturb a run are refused.",
-        "**Firmware update check** — the device page shows the installed firmware and whether a newer release exists (Bitaxe and NerdQAxe from GitHub, Avalon shows the installed version only). Mining shows an **Update** marker and Overview a line with the number of updates. The check runs at most every 12 hours and can be turned off in Settings → Data & costs. New endpoint `GET /api/firmware/`.",
-        "**Users** — Settings → Users adds and removes users with the role Admin or User. A User can see all miners and results, but only an admin can control miners, change settings and manage users. Settings → Users also changes roles, and resets a password with a temporary one that is shown once. Everybody can change their own username and password.",
-        "**Password recovery without e-mail** — \"Forgot your password?\" on the login page explains it: another admin resets the password, or `python manage.py reset_password` on the server does.",
-        "**Performance tab in Analytics** — shows which miner loses hashrate, how much, since when, and whether it was offline or slow. It compares a miner before and after a change of frequency, voltage, fan, work mode or firmware, lists the results at each setting, and compares the miners with the pool.",
-        "**Measured energy** — Energy & cost shows the kWh and the cost of the selected range and of the period before. An optional second electricity price covers a part of the day.",
-        "**All miners in one request** — new endpoint `GET /api/miners/summary/`, and `until` for the Activity journal."
-      ]
-    },
-    {
-      "title": "Changed",
-      "items": [
-        "**Default password** — a login that still uses the public default password must choose a new one (at least 12 characters) after this update. Nothing else works until then, also in browsers that are already open, such as a wall screen. Umbrel installs with the password that Umbrel generated are not affected.",
-        "**Users without the admin role** — can no longer control miners or change settings. This can affect accounts that were made in the Django admin before this version; an admin changes the role in Settings → Users.",
-        "**Failed commands** — a failed restart is now listed under **Needs attention** like every other failed command, in plain words. The entry closes when the same command works later.",
-        "**PostgreSQL port** — `docker-compose.yml` publishes it on `127.0.0.1` only. To open it to your network again, set `\"5432:5432\"`.",
-        "**First login** — the `DEFAULT_*` settings are used only when the database has no user. `/admin/` is for admins only.",
-        "**New design of every page** — Overview starts with how many miners are online and what needs attention. Mining shows the miners first, in a table or as cards. The miner page has four key numbers and three tabs. Pool, Energy & cost, Luck and Compare lead with the answer. Activity is a timeline by day. Settings are plain rows in seven tabs with links and a save bar.",
-        "**Charts** — cover the whole selected range, leave missing data empty, and show the expected hashrate and your temperature limit on the miner page.",
-        "**Current totals** — hashrate, power, efficiency and energy cost count only miners that answer. Before, the last value of an offline miner was still counted.",
-        "**Activity** — device controls are no longer highlights. Entries about users are visible to admins only.",
-        "**Design** — status colours are separate from the brand colour, alerts are sorted by severity, offline and disabled miners look different from live ones, and all charts share one style with a 24 hour default range.",
-        "**Long ranges** — charts over 48 hours show averages with a lowest-to-highest band, and break the line where data is missing.",
-        "**One definition per metric** — best share, hashrate and efficiency agree between pages, show their source and explain their formula. Efficiency is J/TH everywhere.",
-        "**Collector status** — shows how many devices answered the last poll, and is not \"Healthy\" when none did. Manual poll runs in the background and shows its result.",
-        "**Browser tabs** — each tab names the page and shows offline miners or open alerts, and data reloads when you return to the tab.",
-        "**Umbrel port** — the Umbrel files in this repository now use port 3082, like the app store package.",
-        "**API** — values without data are `null` instead of 0 in the analytics endpoints, and `POST /api/settings/collector/poll/` answers 202 at once."
-      ]
-    },
-    {
-      "title": "Removed",
-      "items": [
-        "**Pool shares chart** — the chart of pool shares over time is gone. The values are on the Pool page under **Show samples**."
+        "**Avalon Nano 3S with Mujina firmware (ixOS)** — a miner flashed with the open-source Mujina firmware stays an Avalon and keeps its history. When you add or edit an Avalon, a **Firmware** choice appears, and the connection test sets it. The network search finds these miners too. Auto-tune and automatic restart are not available for them.",
+        "**Controls for Mujina firmware** — reboot, fan, pause and resume, pool (without a reboot) and the firmware's tuning profiles Quiet, Efficient, Balanced and Max hash. Frequency and voltage are not available."
       ]
     },
     {
       "title": "Fixed",
       "items": [
-        "**Solo odds** — use only live network data and show when it was fetched, instead of fixed guesses.",
-        "**Missing values** — show \"—\" or \"No data yet\" instead of 0, with no rating or colour.",
-        "**Pool and collector alerts** — are saved also when the error text is long, and close when the problem ends.",
-        "**Preset time ranges** — 24h and the other presets now move forward with each reload.",
-        "**Connection errors** — are one plain sentence instead of a Python error.",
-        "**Pool match** — miners on a custom CKPool or Public Pool server are no longer marked \"Different\".",
-        "**Stopped collector** — pages show a warning and the age of the values, and no longer look healthy when no new data arrives.",
-        "**Failed refresh** — keeps the last values on the page. Settings shows an error with Retry instead of an empty list or default values.",
-        "**Share totals** — stay right after a miner restarts.",
-        "**Profit** — no profit or loss is shown when the energy currency is not USD, because revenue is in USD.",
-        "**Device controls** — frequency and voltage start with the current values of the miner.",
-        "**Renamed or removed first user** — no longer comes back after a restart.",
-        "**Umbrel compose file** — points to the right database host.",
-        "**HTTPS proxy or tunnel** — saving works when the proxy passes the original `Host` header."
-      ]
-    },
-    {
-      "title": "Security",
-      "items": [
-        "New passwords need 12 to 128 characters; common passwords and the public default are refused.",
-        "After 5 wrong passwords the next try must wait, up to 15 minutes. A browser that logged in before has its own count.",
-        "Login accepts JSON only and refuses requests from other web sites. New usernames use the letters a to z, digits and `@ . + - _`."
+        "**502 after the backend restarts** — the page no longer answers 502, or reaches another app, when the backend gets a new address.",
+        "**Pool password in Activity** — a pool change no longer stores the pool password in the event. Events from before this version can still contain it.",
+        "**Paused Avalon** — a paused miner with Mujina firmware no longer gives a hashrate stagnation alert."
       ]
     }
   ]

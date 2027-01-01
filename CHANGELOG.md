@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2027-01-01
+
+Support for the Avalon Nano 3S with the open-source Mujina firmware, with controls, and a fix for error 502 after a restart. If you update from 1.2.1 or older, read the notes of 1.3.0 first.
+
 ### Added
 
 - **Avalon Nano 3S with Mujina firmware (ixOS)** — a miner flashed with the open-source Mujina firmware stays an Avalon and keeps its history. When you add or edit an Avalon, a **Firmware** choice appears, and the connection test sets it. The network search finds these miners too. Auto-tune and automatic restart are not available for them (GH-97).
