@@ -5,16 +5,19 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from collectors.mujina_collector import PROTOCOL_MUJINA
+
 from control.avalon import AvalonControlAdapter
 from control.bitaxe import BitaxeControlAdapter
 from control.capabilities import capabilities_for_make, event_type_for_action
 from control.limits import check_frequency, check_voltage
+from control.mujina import MujinaControlAdapter
 from utils.device_errors import connection_error_sentence
 
 logger = logging.getLogger(__name__)
 
 VALID_ACTIONS = frozenset({
-    'reboot', 'fan', 'frequency', 'voltage', 'pause', 'resume', 'set_pool', 'workmode',
+    'reboot', 'fan', 'frequency', 'voltage', 'pause', 'resume', 'set_pool', 'workmode', 'profile',
 })
 
 
@@ -47,6 +50,8 @@ def execute_control(
     if make_l in ('bitaxe', 'nmaxe'):
         adapter = BitaxeControlAdapter(ip_address, port)
         result = _run_bitaxe(adapter, action_l, params)
+    elif protocol == PROTOCOL_MUJINA:
+        result = _run_mujina(MujinaControlAdapter(ip_address, port), action_l, params)
     elif make_l == 'avalon':
         adapter = AvalonControlAdapter(ip_address, port)
         result = _run_avalon(adapter, action_l, params)
@@ -66,6 +71,19 @@ def _device_limits(adapter: BitaxeControlAdapter) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         reason = connection_error_sentence(exc, adapter.base.removeprefix('http://'), 80) or exc
         raise RuntimeError(f'Could not read the device limits, nothing was changed: {reason}') from exc
+
+
+def _pool_params(params: dict) -> dict[str, Any]:
+    url = params.get('stratum_url') or params.get('stratumURL') or params.get('url')
+    user = params.get('stratum_user') or params.get('stratumUser') or params.get('user')
+    if not url or not user:
+        raise ValueError('set_pool requires stratum_url and stratum_user')
+    password = params.get('stratum_password', params.get('stratumPassword', params.get('password')))
+    return {
+        'stratum_url': str(url),
+        'stratum_user': str(user),
+        'stratum_password': None if password is None else str(password),
+    }
 
 
 def _run_bitaxe(adapter: BitaxeControlAdapter, action: str, params: dict) -> dict[str, Any]:
@@ -98,19 +116,27 @@ def _run_bitaxe(adapter: BitaxeControlAdapter, action: str, params: dict) -> dic
     if action == 'resume':
         return adapter.resume()
     if action == 'set_pool':
-        url = params.get('stratum_url') or params.get('stratumURL') or params.get('url')
-        user = params.get('stratum_user') or params.get('stratumUser') or params.get('user')
-        if not url or not user:
-            raise ValueError('set_pool requires stratum_url and stratum_user')
-        password = params.get('stratum_password', params.get('stratumPassword', params.get('password')))
-        restart = params.get('restart', True)
-        return adapter.set_pool(
-            stratum_url=str(url),
-            stratum_user=str(user),
-            stratum_password=None if password is None else str(password),
-            restart=bool(restart),
-        )
+        return adapter.set_pool(**_pool_params(params), restart=bool(params.get('restart', True)))
     raise ValueError(f'Unhandled bitaxe action: {action}')
+
+
+def _run_mujina(adapter: MujinaControlAdapter, action: str, params: dict) -> dict[str, Any]:
+    if action == 'reboot':
+        return adapter.reboot()
+    if action == 'fan':
+        return adapter.set_fan(
+            percent=params.get('percent', params.get('fanspeed')),
+            auto=params.get('auto', params.get('autofan')),
+        )
+    if action == 'pause':
+        return adapter.pause()
+    if action == 'resume':
+        return adapter.resume()
+    if action == 'set_pool':
+        return adapter.set_pool(**_pool_params(params))
+    if action == 'profile':
+        return adapter.set_profile(params.get('profile'))
+    raise ValueError(f'Unhandled mujina action: {action}')
 
 
 def _run_avalon(adapter: AvalonControlAdapter, action: str, params: dict) -> dict[str, Any]:

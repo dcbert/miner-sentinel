@@ -8,7 +8,7 @@ MinerSentinel collects data from four makes. Choose the make when you add a devi
 | [NMAxe](./nmaxe) | NMAxe, NMAxeGamma | HTTP, port 80 | no, add by hand | reboot, fan, frequency, voltage, pool |
 | [NerdNOS](./nerdnos) | NerdNOS (Metal Edition) | HTTP, port 80 | no, add by hand | none |
 | [Avalon](./avalon) | Avalon Nano 3, Nano 3S, Q | cgminer API, TCP port 4028 | yes | reboot, fan, work mode |
-| [Avalon, Mujina firmware](./avalon#mujina-firmware-ixos) | Avalon Nano 3S | HTTP, port 80 | yes | none |
+| [Avalon, Mujina firmware](./avalon#mujina-firmware-ixos) | Avalon Nano 3S | HTTP, port 80 | yes | reboot, fan, pause/resume, pool, tuning profile |
 
 The database also accepts Antminer, Whatsminer, Braiins, Goldshell and IceRiver (through the API or the Django admin), but **no data is collected from them yet**, and Settings does not offer them.
 

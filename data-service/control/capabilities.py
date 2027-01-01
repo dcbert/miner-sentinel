@@ -16,6 +16,7 @@ CAPABILITIES_BY_MAKE = {
         'set_pool': True,
         'workmode': False,
         'autotune': True,
+        'profile': False,
     },
     'avalon': {
         'reboot': True,
@@ -28,6 +29,7 @@ CAPABILITIES_BY_MAKE = {
         'set_pool': False,  # write path not verified for home Avalon cgminer
         'workmode': True,
         'autotune': True,
+        'profile': False,
     },
     'nmaxe': {
         'reboot': True,
@@ -39,6 +41,7 @@ CAPABILITIES_BY_MAKE = {
         'set_pool': True,
         'workmode': False,
         'autotune': False,
+        'profile': False,
     },
     'nerdnos': {
         'reboot': False,
@@ -50,8 +53,27 @@ CAPABILITIES_BY_MAKE = {
         'set_pool': False,
         'workmode': False,
         'autotune': False,
+        'profile': False,
     },
 }
+
+# Firmware that replaces the original one and has its own controls
+CAPABILITIES_BY_PROTOCOL = {
+    ('avalon', PROTOCOL_MUJINA): {
+        'reboot': True,
+        'fan': True,
+        'frequency': False,
+        'voltage': False,
+        'pause': True,
+        'resume': True,
+        'set_pool': True,
+        'workmode': False,
+        'autotune': False,
+        'profile': True,
+    },
+}
+
+NO_CAPABILITIES = dict.fromkeys(CAPABILITIES_BY_MAKE['bitaxe'], False)
 
 # Human labels for Activity / AlertEvent rows
 ACTION_EVENT_TYPES = {
@@ -63,25 +85,15 @@ ACTION_EVENT_TYPES = {
     'resume': 'mining_resumed',
     'set_pool': 'pool_changed',
     'workmode': 'workmode_changed',
+    'profile': 'profile_changed',
 }
 
 
 def capabilities_for_make(make: str, protocol: str | None = None) -> dict:
-    # Mujina firmware is read-only so far, whatever the make supports
-    base = {} if protocol == PROTOCOL_MUJINA else CAPABILITIES_BY_MAKE.get((make or '').lower(), {})
-    if not base:
-        return {
-            'reboot': False,
-            'fan': False,
-            'frequency': False,
-            'voltage': False,
-            'pause': False,
-            'resume': False,
-            'set_pool': False,
-            'workmode': False,
-            'autotune': False,
-        }
-    return dict(base)
+    make = (make or '').lower()
+    if protocol == PROTOCOL_MUJINA:
+        return dict(CAPABILITIES_BY_PROTOCOL.get((make, protocol), NO_CAPABILITIES))
+    return dict(CAPABILITIES_BY_MAKE.get(make, NO_CAPABILITIES))
 
 
 def event_type_for_action(action: str) -> str:

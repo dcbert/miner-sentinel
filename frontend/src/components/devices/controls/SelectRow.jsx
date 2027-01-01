@@ -16,6 +16,7 @@ export default function SelectRow({
   const base = options && current != null ? String(current) : ''
   const value = draft ?? (options?.some((o) => String(o.value) === base) ? base : '')
   const changed = draft != null && draft !== base
+  const numeric = typeof options?.[0]?.value === 'number'
 
   return (
     <SettingRow label={label} htmlFor={options ? id : undefined} hint={hint} below={below}>
@@ -34,7 +35,7 @@ export default function SelectRow({
         changed={changed}
         name={name}
         disabled={disabled}
-        onApply={() => onApply(Number(draft), () => setDraft(null))}
+        onApply={() => onApply(numeric ? Number(draft) : draft, () => setDraft(null))}
         onCancel={() => setDraft(null)}
       />
     </SettingRow>

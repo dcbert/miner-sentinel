@@ -24,12 +24,12 @@ const ONLINE = { last_seen_at: new Date().toISOString(), is_active: true }
 const DETAILS = { latest_hardware: { frequency_mhz: 490 }, latest_system: { core_voltage: 1100 } }
 
 let tune
-function mockApi(caps) {
+function mockApi(caps, { details = DETAILS, ...extra } = {}) {
   api.get.mockImplementation((url) => {
-    if (url.endsWith('/capabilities/')) return Promise.resolve({ data: { capabilities: caps } })
+    if (url.endsWith('/capabilities/')) return Promise.resolve({ data: { capabilities: caps, ...extra } })
     if (url.endsWith('/limits/')) return Promise.resolve({ data: { limits: LIMITS } })
     if (url.endsWith('/tune/')) return Promise.resolve({ data: { run: tune } })
-    if (url.endsWith('/details/')) return Promise.resolve({ data: DETAILS })
+    if (url.endsWith('/details/')) return Promise.resolve({ data: details })
     if (url.endsWith('/collector/status/')) return Promise.resolve({ data: { reachable: true } })
     return Promise.reject(new Error(url))
   })
@@ -128,5 +128,53 @@ describe('AutoTune row', () => {
     render(<DeviceControls make="avalon" deviceId="a1" device={ONLINE} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel and restore' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/devices/avalon/a1/tune/cancel/'))
+  })
+})
+
+describe('Mujina controls', () => {
+  const state = (control_state) => ({ latest_system: { control_state } })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('sends the tuning profile as text after a warning', async () => {
+    mockApi({ profile: true }, { details: state({ fan: {}, profile: 'quiet', paused: false }) })
+    render(<DeviceControls make="avalon" deviceId="a1" device={ONLINE} />)
+    const select = await screen.findByLabelText('Tuning profile')
+    expect(select).toHaveValue('quiet')
+    await userEvent.selectOptions(select, 'max_hash')
+    await userEvent.click(screen.getByRole('button', { name: /apply/i }))
+    expect(screen.getByText(/starts its tuning search again/)).toBeInTheDocument()
+    expect(api.post).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Set profile' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(api.post.mock.calls[0][1]).toEqual({ action: 'profile', params: { profile: 'max_hash' } })
+    await waitFor(() => expect(select).toHaveValue('max_hash'))
+  })
+
+  it('shows the fan percent without a mode, and an unknown profile', async () => {
+    mockApi(
+      { profile: true, fan: true, pause: true, resume: true },
+      { details: state({ fan: { mode: null, percent: 42 }, profile: null, paused: true }) },
+    )
+    render(<DeviceControls make="avalon" deviceId="a1" device={ONLINE} />)
+    expect(await screen.findByText('42%, mode not reported')).toBeInTheDocument()
+    expect(screen.getByText(/its tuner is off/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument()
+  })
+
+  it.each([
+    [false, 'Change pool?', /without a restart/],
+    [undefined, 'Change pool and restart?', /will reboot/],
+  ])('warns about a pool change when pool_restarts is %s', async (pool_restarts, title, text) => {
+    mockApi({ set_pool: true }, { pool_restarts })
+    render(<DeviceControls make="avalon" deviceId="a1" device={ONLINE} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Change pool' }))
+    await userEvent.type(screen.getByLabelText('Stratum URL'), 'stratum+tcp://pool.example:3333')
+    await userEvent.type(screen.getByLabelText('User'), 'worker')
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(screen.getByText(title)).toBeInTheDocument()
+    expect(screen.getByText(text)).toBeInTheDocument()
   })
 })

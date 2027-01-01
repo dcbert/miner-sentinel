@@ -2,7 +2,7 @@
  * Per-device Controls tab: one list of settings, gated by the miner's capabilities.
  * Destructive changes ask for confirmation.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 
 import ErrorState from '@/components/feedback/ErrorState'
@@ -28,6 +28,14 @@ const WORKMODE_OPTIONS = [
   { value: 2, label: 'High', hint: 'Max hashrate' },
 ]
 
+const PROFILE_OPTIONS = [
+  { value: 'quiet', label: 'Quiet', hint: 'lowest power and noise' },
+  { value: 'efficient', label: 'Efficient', hint: 'best J/TH' },
+  { value: 'balanced', label: 'Balanced' },
+  { value: 'max_hash', label: 'Max hash', hint: 'most hashrate' },
+]
+const profileLabel = (value) => PROFILE_OPTIONS.find((o) => o.value === value)?.label
+
 const ACTION_NAMES = {
   reboot: 'Reboot',
   fan: 'Fan change',
@@ -37,6 +45,7 @@ const ACTION_NAMES = {
   resume: 'Resume',
   set_pool: 'Pool change',
   workmode: 'Work mode change',
+  profile: 'Tuning profile change',
 }
 
 const MINING_STATES = {
@@ -65,6 +74,7 @@ function Group({ title, children }) {
 export default function DeviceControls({ make, deviceId, device }) {
   const online = isDeviceOnline(device)
   const [caps, setCaps] = useState(null)
+  const [poolRestarts, setPoolRestarts] = useState(true)
   const [capsError, setCapsError] = useState(false)
   const [capsAttempt, setCapsAttempt] = useState(0)
   const [limits, setLimits] = useState(null)
@@ -72,14 +82,21 @@ export default function DeviceControls({ make, deviceId, device }) {
   const [busy, setBusy] = useState(null)
   const [tuning, setTuning] = useState(false)
   const [confirm, setConfirm] = useState(null) // { title, description, label, run }
-  const { settings, pauseIgnored, loaded, failed, collectorDown, reload, remember, forget } = useMinerState(make, deviceId, device)
+  const { settings, pauseIgnored, loaded, failed, collectorDown, reload, remember: rememberAt, forget } = useMinerState(make, deviceId, device)
+  // Readings carry the server time, and the clock of the browser can differ
+  const answeredAt = useRef()
+  const remember = (key, value) => rememberAt(key, value, answeredAt.current)
 
   useEffect(() => {
     let cancelled = false
     setCapsError(false)
     api
       .get(`${deviceApiPath(make, deviceId)}/capabilities/`)
-      .then((res) => !cancelled && setCaps(res.data?.capabilities || {}))
+      .then((res) => {
+        if (cancelled) return
+        setCaps(res.data?.capabilities || {})
+        setPoolRestarts(res.data?.pool_restarts !== false)
+      })
       .catch((err) => {
         console.error(err)
         if (!cancelled) setCapsError(true)
@@ -123,6 +140,7 @@ export default function DeviceControls({ make, deviceId, device }) {
         action,
         params,
       })
+      answeredAt.current = Date.parse(res.headers?.date) || undefined
       toast({
         title: `${ACTION_NAMES[action]} succeeded`,
         description: res.data?.message || 'Command sent to miner',
@@ -177,7 +195,7 @@ export default function DeviceControls({ make, deviceId, device }) {
 
   const c = caps
   const name = device?.device_name || device?.name || deviceId
-  const performance = c.fan || c.frequency || c.voltage || c.workmode || c.pause || c.resume || c.autotune
+  const performance = c.fan || c.frequency || c.voltage || c.workmode || c.profile || c.pause || c.resume || c.autotune
   const restart = c.set_pool || c.reboot
 
   async function applyFan(params) {
@@ -351,6 +369,28 @@ export default function DeviceControls({ make, deviceId, device }) {
               }}
             />
           )}
+          {c.profile && (
+            <SelectRow
+              id="profile"
+              label="Tuning profile"
+              name="tuning profile"
+              placeholder="Choose a profile…"
+              current={settings.profile}
+              options={PROFILE_OPTIONS.map((o) => ({ value: o.value, label: o.hint ? `${o.label}: ${o.hint}` : o.label }))}
+              disabled={tunedOff}
+              hint={profileLabel(settings.profile)
+                ?? 'Not reported: the miner may use its own target, or its tuner is off'}
+              onApply={(profile, done) =>
+                requestConfirm({
+                  title: `Set tuning profile to ${profileLabel(profile)}?`,
+                  description: 'The miner changes its power at once and starts its tuning search again. The hashrate will move for a while.',
+                  label: 'Set profile',
+                  steps: [{ action: 'profile', params: { profile }, then: () => remember('profile', profile) }],
+                  onDone: done,
+                })
+              }
+            />
+          )}
           {(c.pause || c.resume) && (
             <SettingRow label="Mining" hint={MINING_STATES[miningState]}>
               <div className="flex gap-2">
@@ -388,8 +428,10 @@ export default function DeviceControls({ make, deviceId, device }) {
               disabled={tunedOff}
               onApply={({ url, user, password }, done) =>
                 requestConfirm({
-                  title: 'Change pool and restart?',
-                  description: `Primary stratum will become ${url}. Device will reboot.`,
+                  title: poolRestarts ? 'Change pool and restart?' : 'Change pool?',
+                  description: poolRestarts
+                    ? `Primary stratum will become ${url}. Device will reboot.`
+                    : `The first pool will become ${url}. The change is applied without a restart. Other pools stay as they are, and the miner can keep using one of them.`,
                   label: 'Change pool',
                   steps: [{
                     action: 'set_pool',
@@ -397,7 +439,7 @@ export default function DeviceControls({ make, deviceId, device }) {
                       stratum_url: url,
                       stratum_user: user,
                       stratum_password: password || undefined,
-                      restart: true,
+                      restart: poolRestarts,
                     },
                     then: () => remember('pool', url),
                   }],
@@ -418,7 +460,7 @@ export default function DeviceControls({ make, deviceId, device }) {
                     title: 'Reboot miner?',
                     description: `${name} will restart and stop hashing briefly.`,
                     label: 'Reboot',
-                    steps: [{ action: 'reboot', params: {} }],
+                    steps: [{ action: 'reboot', params: {}, then: forget }],
                   })
                 }
               >

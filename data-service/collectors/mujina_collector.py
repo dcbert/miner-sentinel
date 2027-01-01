@@ -7,6 +7,7 @@ so the values follow what AvalonCollector stores: outlet temperature and core vo
 
 import logging
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 import requests
 from collectors.avalon_collector import AvalonCollector
@@ -28,6 +29,12 @@ MINER_PATH = 'api/v0/miner'
 POOLS_PATH = 'api/v0/pools'
 SYSTEM_PATH = 'api/v0/system'
 DETAIL_PATH = 'nano3s-detail'
+
+NOT_IN_THIS_BUILD = (404, 405, 501)
+
+
+def board_path(board_name, control):
+    return f"api/v0/boards/{quote(str(board_name), safe='')}/{control}"
 
 
 def is_mujina_reply(data) -> bool:
@@ -59,6 +66,21 @@ def _active_pool(pools):
     return max(pools, key=lambda p: (bool(p.get('connected')), p.get('weight') or 0), default={})
 
 
+def _control_state(fan, tuner, fan_control, paused):
+    """What the controls of the miner are set to; None for what the firmware does not say."""
+    auto = fan_control.get('auto')
+    mode = ('auto' if auto else 'fixed') if isinstance(auto, bool) else None
+    percent = fan.get('percent')
+    if mode == 'fixed' and fan_control.get('percent') is not None:
+        percent = fan_control['percent']
+    by_profile = tuner.get('enabled') is True and not tuner.get('target')
+    return {
+        'fan': {'mode': mode, 'percent': percent},
+        'profile': tuner.get('profile') if by_profile else None,
+        'paused': paused,
+    }
+
+
 class MujinaCollector(AvalonCollector):
     """Reads Avalon devices whose protocol is http_mujina."""
 
@@ -77,10 +99,10 @@ class MujinaCollector(AvalonCollector):
     def _get(self, host, path, missing=()):
         return self._get_once(host, path, missing)
 
-    def _get_optional(self, host, path):
+    def _get_optional(self, host, path, missing=()):
         """Like _get_once, but a failure gives {}: labels must not mark a hashing miner as offline."""
         try:
-            data = self._get_once(host, path)
+            data = self._get_once(host, path, missing)
         except (requests.exceptions.RequestException, ValueError) as e:
             logger.info(f"No {path} from {host}: {e}")
             return {}
@@ -95,9 +117,21 @@ class MujinaCollector(AvalonCollector):
         system = self._get_optional(host, SYSTEM_PATH)
         # 503 until the chips have started
         detail = self._get(host, DETAIL_PATH, missing=(503,)) or {}
-        return miner, pools.get('pools') or [], system, detail
+        tuner, fan_control = self._read_controls(host, miner)
+        return miner, pools.get('pools') or [], system, detail, tuner, fan_control
 
-    def normalize_responses(self, device_id, device_ip, device_name, miner, pools, system, detail):
+    def _read_controls(self, host, miner):
+        name = (miner['boards'] or [{}])[0].get('name')
+        if not name:
+            return {}, {}
+        return tuple(
+            self._get_optional(host, board_path(name, control), missing=NOT_IN_THIS_BUILD)
+            for control in ('tuner', 'fan')
+        )
+
+    def normalize_responses(
+        self, device_id, device_ip, device_name, miner, pools, system, detail, tuner, fan_control,
+    ):
         board = (miner.get('boards') or [{}])[0]
         sources = miner.get('sources') or []
         fan = (board.get('fans') or [{}])[0]
@@ -105,7 +139,8 @@ class MujinaCollector(AvalonCollector):
         network = system.get('network') or {}
 
         # The rate in api/v0/miner is computed from the clocks, not measured
-        paused = bool(miner.get('paused') or detail.get('paused'))
+        # The flag in api/v0/miner does not stop the chips
+        paused = bool(detail.get('paused'))
         hashrate_ghs = 0.0 if paused else float(detail.get('ghsspd') or 0)
         expected_ghs = float(detail.get('ghsmm') or 0) or None
 
@@ -153,6 +188,7 @@ class MujinaCollector(AvalonCollector):
                     'platform': system.get('platform'),
                     'paused': paused,
                     'chip_temperature_max_c': detail.get('temp_max'),
+                    'control_state': _control_state(fan, tuner, fan_control, paused),
                     'device_ip': device_ip,
                 },
             ),

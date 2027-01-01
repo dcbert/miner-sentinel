@@ -43,9 +43,9 @@ Answers to know:
 | GET, POST | `/api/devices/` | device registry (`?make=`, `?active_only=true`) |
 | GET, PUT, PATCH, DELETE | `/api/devices/<id>/` | one device |
 | GET | `/api/devices/<make>/<device_id>/details/` | mining, hardware, system and trends for one device |
-| GET | `/api/devices/<make>/<device_id>/capabilities/` | which controls the device supports |
+| GET | `/api/devices/<make>/<device_id>/capabilities/` | which controls the device supports. `pool_restarts` is `false` when a pool change needs no reboot (Avalon with Mujina firmware) |
 | GET | `/api/devices/<make>/<device_id>/diagnostics/` | `{ok, text}`: a bug report with the raw miner reply, private values removed |
-| POST | `/api/devices/<make>/<device_id>/control/` | run a control (`reboot`, `fan`, `frequency`, `voltage`, `pause`, `resume`, `set_pool`, `workmode`); refused with 409 when the device is offline |
+| POST | `/api/devices/<make>/<device_id>/control/` | run a control (`reboot`, `fan`, `frequency`, `voltage`, `pause`, `resume`, `set_pool`, `workmode`, `profile`); refused with 409 when the device is offline |
 | POST | `/api/devices/discover/` | LAN discovery |
 | POST | `/api/devices/test-connection/` | probe an address before you save it: `{"make", "ip_address", "port"?}` returns `{"ok": true, "model", "firmware", ...}` or `{"ok": false, "error"}`. `POST /api/devices/` does not run it |
 | GET | `/api/mining/`, `/api/mining/latest/` | mining history, latest row per device |

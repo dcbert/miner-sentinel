@@ -2,30 +2,31 @@
 
 Open a miner and choose the **Controls** tab. Only the actions your miner supports are shown.
 
-The tab is one list in two groups: **Performance** (fan, frequency, core voltage or work mode, mining, auto-tune) and **Restart and pool**. Each row shows the current value on the left and the control on the right. **Apply** and **Cancel** appear only after you change a value. A value that the miner does not report is shown as not reported.
+The tab is one list in two groups: **Performance** (fan, frequency, core voltage, work mode or tuning profile, mining, auto-tune) and **Restart and pool**. Each row shows the current value on the left and the control on the right. **Apply** and **Cancel** appear only after you change a value. A value that the miner does not report is shown as not reported.
 
 The **Mining** row offers **Pause** while the miner hashes and **Resume** when it does not. If there is no hashrate reading, the state is shown as unknown.
 
 ![Device controls](../images/device-controls.png)
 
-| Control | Bitaxe / NerdQAxe | NMAxe | NerdNOS | Avalon |
-|---|---|---|---|---|
-| Reboot | yes | yes | no | yes |
-| Fan (auto or fixed %) | 0–100 % | 0–100 % | no | 15–100 % |
-| Frequency | yes | yes | no | no |
-| Voltage | yes | yes | no | no |
-| Pause / resume | yes | no | no | no |
-| Pool | yes (reboots) | yes (reboots) | no | no |
-| Work mode (Low / Mid / High) | no | no | no | yes |
-| [Auto-tune](#auto-tune) | yes | no | no | yes (work mode only) |
+| Control | Bitaxe / NerdQAxe | NMAxe | NerdNOS | Avalon | Avalon, Mujina |
+|---|---|---|---|---|---|
+| Reboot | yes | yes | no | yes | yes |
+| Fan (auto or fixed %) | 0–100 % | 0–100 % | no | 15–100 % | 15–100 % |
+| Frequency | yes | yes | no | no | no |
+| Voltage | yes | yes | no | no | no |
+| Pause / resume | yes | no | no | no | yes |
+| Pool | yes (reboots) | yes (reboots) | no | no | yes (no reboot) |
+| Work mode (Low / Mid / High) | no | no | no | yes | no |
+| Tuning profile (Quiet / Efficient / Balanced / Max hash) | no | no | no | no | yes |
+| [Auto-tune](#auto-tune) | yes | no | no | yes (work mode only) | no |
 
 - Controls work only while the miner is **online** (seen in the last 10 minutes). Otherwise the app refuses with "Device appears offline".
 - While the data collector does not answer, a message is shown on top and all controls are off.
-- Reboot, pool changes and work mode ask for confirmation. Frequency and voltage also ask before they are applied.
+- Reboot, pool changes, work mode and tuning profile ask for confirmation. Frequency and voltage also ask before they are applied.
 - Frequency and voltage lists come from the miner itself (`GET /api/system/asic`). The lists are a hard cap: the data service refuses any value outside the lowest and highest option, and also outside the absolute limits when the firmware reports them. If the limits cannot be read, nothing is sent.
 - Every control, successful or not, is logged in [Activity](./activity).
 
-Details per make: [Bitaxe](../miners/bitaxe#controls), [NMAxe](../miners/nmaxe#controls), [Avalon](../miners/avalon#controls).
+Details per make: [Bitaxe](../miners/bitaxe#controls), [NMAxe](../miners/nmaxe#controls), [Avalon](../miners/avalon#controls), [Avalon with Mujina firmware](../miners/avalon#controls-with-mujina-firmware).
 
 ## Stock values and Back to stock
 

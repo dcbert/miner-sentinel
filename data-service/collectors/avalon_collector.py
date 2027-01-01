@@ -711,10 +711,11 @@ class AvalonCollector:
                     self.check_best_difficulty_improvement(
                         device_db_id, device_id, device_name, snapshot.mining.best_difficulty
                     )
-                self.check_hashrate_stagnation(
-                    device_db_id, device_id, device_name,
-                    snapshot.mining.hashrate_ghs, device_ip, port=api_port,
-                )
+                if not snapshot.system.details.get('paused'):
+                    self.check_hashrate_stagnation(
+                        device_db_id, device_id, device_name,
+                        snapshot.mining.hashrate_ghs, device_ip, port=api_port,
+                    )
                 run_device_health_checks(
                     database_url=self.database_url,
                     make=self.MAKE,

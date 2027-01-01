@@ -15,7 +15,7 @@
 | Overview is empty | Wait for a poll, or click **Settings → Data & costs → Read miners now**. Check the collector status there. |
 | An alert came in chat but is not in the app | Open **Activity → All**. |
 | Controls are greyed out | The miner must be online (seen recently). |
-| No frequency or voltage controls on an Avalon | Expected: they are not reliable on home Avalon miners. Use work mode and fan. |
+| No frequency or voltage controls on an Avalon | Expected: they are not reliable on home Avalon miners. Use work mode and fan, or the tuning profile with Mujina firmware. |
 | Collector shows No device answering | The service runs, but no enabled miner replied to the last poll. Check that the miners are on and that their IP addresses are still correct. |
 | Collector shows Unreachable | Docker: `docker compose ps` and `docker compose logs data-service`. |
 | Pool numbers look wrong | Check the pool type and address in **Settings → Pool**, and **Mining → Pool** for the stratum comparison. |

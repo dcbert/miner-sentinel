@@ -83,17 +83,18 @@ def test_comparison_stops_at_the_next_change():
     assert (newest['before']['hashrate_ghs'], newest['after']['hashrate_ghs']) == (1100, 1200)
 
 
-def test_work_mode_comes_from_the_log_and_a_failed_one_is_left_out():
+@pytest.mark.parametrize('kind, label', [('workmode', 'High'), ('profile', 'Max hash')])
+def test_mode_comes_from_the_log_and_a_failed_one_is_left_out(kind, label):
     device = make_device('avalon')
     readings(device, 72, 0)
     for hours, success in ((36, True), (10, False)):
         event = AlertEvent.objects.create(
-            event_type='workmode_changed', device=device, message='x',
-            payload={'success': success, 'result': {'params': {'mode': 2, 'label': 'High'}}},
+            event_type=f'{kind}_changed', device=device, message='x',
+            payload={'success': success, 'result': {'params': {'label': label}}},
         )
         AlertEvent.objects.filter(pk=event.pk).update(created_at=NOW - timedelta(hours=hours))
     [change] = build_changes(NOW)
-    assert change['items'] == [{'kind': 'workmode', 'from': None, 'to': 'High'}]
+    assert change['items'] == [{'kind': kind, 'from': None, 'to': label}]
 
 
 @pytest.mark.parametrize('params, shown', [
