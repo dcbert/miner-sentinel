@@ -22,17 +22,19 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 120s
 
   backend:
-    image: dcbert/minersentinel-backend:latest@sha256:d2bb7fd12bf2b06705ead137f56f9101e6bfc761bc9bdce2e5fac83e93e9a49e
+    image: dcbert/minersentinel-backend:latest@sha256:b0d59747a888b8dab388065cfc7d3613fda214c147a017bc0d0ea530144a080d
     restart: on-failure
     stop_grace_period: 1m
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       # Database configuration
-      DB_HOST: miner-sentinel_postgres_1
-      DB_PORT: 5432
+      POSTGRES_HOST: miner-sentinel_db_1
+      POSTGRES_PORT: 5432
       POSTGRES_DB: minersentinel
       POSTGRES_USER: minersentinel
       POSTGRES_PASSWORD: minersentinel
@@ -40,41 +42,45 @@ services:
       DJANGO_SECRET_KEY: ${APP_SEED}
       DJANGO_DEBUG: "False"
       ALLOWED_HOSTS: "*"
-      CORS_ALLOWED_ORIGINS: "http://${DEVICE_DOMAIN_NAME}:3080,http://*.ts.net:3080"
-      CSRF_TRUSTED_ORIGINS: "http://${DEVICE_DOMAIN_NAME}:3080,http://*.ts.net:3080"
+      CORS_ALLOWED_ORIGINS: "http://${DEVICE_DOMAIN_NAME}:3082,http://*.ts.net:3082"
+      CSRF_TRUSTED_ORIGINS: "http://${DEVICE_DOMAIN_NAME}:3082,http://*.ts.net:3082"
       DJANGO_SUPERUSER_USERNAME: admin
       DJANGO_SUPERUSER_PASSWORD: $APP_PASSWORD
       DJANGO_SUPERUSER_EMAIL: "admin@umbrel.local"
       # API URL for frontend
-      API_BASE_URL: "http://${DEVICE_DOMAIN_NAME}:3080"
+      API_BASE_URL: "http://${DEVICE_DOMAIN_NAME}:3082"
+      # Full container names: all Umbrel apps share one network, so a short name can reach another app
+      DATA_SERVICE_URL: "http://miner-sentinel_data-service_1:5000"
     command: >
       sh -c "
         python manage.py migrate &&
         python manage.py collectstatic --noinput &&
-        (python manage.py createsuperuser --no-input ||
-        echo 'Superuser already exists or created — winning!') &&
+        (python manage.py createsuperuser --no-input || true) &&
         gunicorn minersentinel.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 120
       "
 
   frontend:
-    image: dcbert/minersentinel-frontend:latest@sha256:f98ece2ebc2fea9fe9cf0b8363fc1e917783c4185cdb3498bbd6a1c495fed074
+    image: dcbert/minersentinel-frontend:latest@sha256:efc26daacef0bfdbfd501b73a5d739c5c33e2afce7181c107a8910e06e338d20
     restart: on-failure
     stop_grace_period: 1m
     depends_on:
       - backend
     environment:
-      VITE_API_URL: "http://${DEVICE_DOMAIN_NAME}:3080"
+      VITE_API_URL: "http://${DEVICE_DOMAIN_NAME}:3082"
+      BACKEND_HOST: miner-sentinel_backend_1
 
   data-service:
-    image: dcbert/minersentinel-data-service:latest@sha256:9fab2cce9d5b0591ca7f14b7b1af078e84cae4edd261d0d4d86d19444e4bf623
+    image: dcbert/minersentinel-data-service:latest@sha256:8bc10d67bda0dd7510195d41636e42a681ec2ca89b1c2f7f2d7a9f3e36fc7fff
     restart: on-failure
     stop_grace_period: 1m
     depends_on:
-      - db
-      - backend
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
     environment:
       # Database configuration
-      POSTGRES_HOST: miner-sentinel_postgres_1
+      POSTGRES_HOST: miner-sentinel_db_1
       POSTGRES_PORT: 5432
       POSTGRES_DB: minersentinel
       POSTGRES_USER: minersentinel
